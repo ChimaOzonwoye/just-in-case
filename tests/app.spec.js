@@ -43,7 +43,7 @@ test('first visit: one setup, then a phone that is out of reach', async ({ page 
   await expect(heading(page, 'Answer now, or can it wait?')).toBeVisible();
   await tap(page, 'Try it now');
   await expect(heading(page, 'What are you making time for?')).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Choose someone, or no one' })).toBeDisabled();
+  await tap(page, 'Choose who you’d get up for');
   await tap(page, 'Mom');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Mom')).toBeFocused();
@@ -63,6 +63,7 @@ test('after setup it takes one tap', async ({ page }) => {
 
 test('a different person asks for setup again, and it can be skipped', async ({ page }) => {
   await open(page, READY);
+  await choose(page, 'Who you’d get up for');
   await tap(page, 'Someone else');
   await page.getByLabel('Their name').fill('Ada');
   await tap(page, 'Add');
@@ -76,6 +77,7 @@ test('a different person asks for setup again, and it can be skipped', async ({ 
 
 test('no one: nothing to set up', async ({ page }) => {
   await open(page, {});
+  await tap(page, 'Choose who you’d get up for');
   await tap(page, 'No one');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Now leave it in another room')).toBeVisible();
@@ -103,7 +105,7 @@ test('asks what brought them back, and answers the question at the end', async (
   await expect(heading(page, 'It could wait.')).toBeFocused();
   await expect(page.getByText('Studying, 1 hour 5 minutes')).toBeVisible();
   await expect(page.getByText('You went back twice, once just to check.')).toBeVisible();
-  await page.getByRole('link', { name: 'See how often it could wait' }).click();
+  await tap(page, 'See your history');
   await expect(heading(page, 'Mom needed you 0 of 1 time.')).toBeVisible();
 });
 
@@ -148,8 +150,8 @@ test('leaves the length out when a session was forgotten', async ({ page }) => {
 
 test('remembers an activity of their own', async ({ page }) => {
   await open(page, READY);
-  await tap(page, 'Something else');
-  await page.getByLabel('What are you doing?').fill('Church');
+  await tap(page, 'Other');
+  await page.getByLabel('Give it a name').fill('Church');
   await tap(page, 'Add');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Church' })).toHaveAttribute('aria-pressed', 'true');
@@ -172,6 +174,9 @@ test('history answers how often, and compares activities', async ({ page }) => {
   await expect(page.locator('.dots i[data-needed="true"]')).toHaveCount(1);
   await page.getByRole('button', { name: /^Remove Studying/ }).first().click();
   await expect(heading(page, 'Mom needed you 0 of 5 times.')).toBeVisible();
+  await tap(page, 'Undo');
+  await expect(heading(page, 'Mom needed you 1 of 6 times.')).toBeVisible();
+  await page.getByRole('button', { name: /^Remove Studying/ }).first().click();
   await expect(page.getByText('You went back just to check')).toHaveCount(0);
 });
 
@@ -193,6 +198,44 @@ test('saves a copy and deletes everything', async ({ page }) => {
   await tap(page, 'Yes, delete it all');
   await expect(heading(page, 'Answer now, or can it wait?')).toBeVisible();
   expect(await stored(page)).toBeNull();
+});
+
+test('the person sheet takes focus, closes without changing anything, and links to setup', async ({ page }) => {
+  await open(page, READY);
+  const row = page.getByRole('button', { name: /^Who you’d get up for/ });
+  for (const close of [() => page.keyboard.press('Escape'), () => tap(page, 'Close'), () => page.mouse.click(20, 20)]) {
+    await row.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await page.evaluate(() => !!document.activeElement.closest('dialog'))).toBe(true);
+    await close();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(row).toBeFocused();
+  }
+  await row.click();
+  await page.getByRole('link', { name: 'Check how Mom gets through' }).click();
+  await expect(heading(page, 'Make sure you hear Mom')).toBeVisible();
+});
+
+test('a session is saved the moment it starts, before the screen finishes moving', async ({ page }) => {
+  await open(page, READY);
+  const active = await page.evaluate(() => {
+    [...document.querySelectorAll('button')].find((button) => button.textContent === 'Put my phone away').click();
+    return JSON.parse(localStorage.getItem('just-in-case')).active;
+  });
+  expect(active.person).toBe('Mom');
+});
+
+test('quick taps between tabs end on the last one', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await open(page, READY);
+  await page.evaluate(() => {
+    const [start, history] = document.querySelectorAll('nav a');
+    for (const link of [history, start, history]) link.click();
+  });
+  await expect(heading(page, 'How often can it wait?')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.move)).toBeUndefined();
+  expect(errors).toEqual([]);
 });
 
 test('data from an earlier version starts fresh instead of breaking', async ({ page }) => {
@@ -230,6 +273,7 @@ test('says so when nothing can be saved', async ({ page }) => {
   await open(page);
   await tap(page, 'Try it now');
   await expect(page.getByRole('alert')).toContainText('isn’t saving this');
+  await tap(page, 'Choose who you’d get up for');
   await tap(page, 'No one');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Now leave it in another room')).toBeVisible();
@@ -265,7 +309,7 @@ for (const width of [320, 390, 834, 1280]) {
           sideways: document.documentElement.scrollWidth - innerWidth,
           endHidden: document.querySelector('main').lastElementChild.getBoundingClientRect().bottom > bottom,
           logoGone: logo < 0 || logo > 60,
-          small: [...document.querySelectorAll('button, nav a, a.main, a.text')].filter((e) => e.getBoundingClientRect().height < 43).length,
+          small: [...document.querySelectorAll('button, nav a, a.main, a.text')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43).length,
         };
         scrollTo(0, 0);
         return answer;
@@ -294,7 +338,7 @@ for (const width of [320, 390, 834, 1280]) {
     await check(`Did ${long} need you?`);
     await choose(page, 'Yes');
     await check(`${long} needed you.`);
-    await page.getByRole('link', { name: 'See how often it could wait' }).click();
+    await tap(page, 'See your history');
     await check(`${long} needed you 1 of 1 time.`);
   });
 }

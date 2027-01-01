@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import type { Screen } from './App';
+import { Dots, Icon } from './art';
 import { tripsLine } from './Session';
 import { Title } from './Title';
-import { byActivity, comparison, length, startSentence } from './state';
+import { byActivity, comparison, length, startSentence, type Session } from './state';
 
 const day = (time: number) =>
   new Date(time).toLocaleString(undefined, {
@@ -15,6 +16,7 @@ const day = (time: number) =>
 
 export function History({ state, update, onDelete }: Screen & { onDelete: () => void }) {
   const [deleting, setDeleting] = useState(false);
+  const [removed, setRemoved] = useState<Session>();
   const { sessions } = state;
   const needed = sessions.filter((session) => session.needed).length;
   const names = new Set(sessions.map((session) => session.person));
@@ -30,6 +32,25 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const undo = (
+    <div class="undo" role="status">
+      {removed && (
+        <p>
+          Session removed
+          <button
+            type="button"
+            onClick={() => {
+              update({ sessions: [...sessions, removed].sort((a, b) => a.start - b.start) });
+              setRemoved(undefined);
+            }}
+          >
+            Undo
+          </button>
+        </p>
+      )}
+    </div>
+  );
+
   if (!sessions.length) {
     return (
       <>
@@ -38,6 +59,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
         <a class="main" href="#">
           Put my phone away
         </a>
+        {undo}
       </>
     );
   }
@@ -47,11 +69,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
       <Title>
         {who} needed you {needed} of {sessions.length} {sessions.length === 1 ? 'time' : 'times'}.
       </Title>
-      <div class="dots" aria-hidden="true">
-        {sessions.slice(-60).map((session) => (
-          <i key={session.start} data-needed={session.needed} />
-        ))}
-      </div>
+      <Dots sessions={sessions} />
       {compared && <p class="lead">{compared}</p>}
 
       <section class="card">
@@ -59,24 +77,29 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
         <ul class="rows">
           {[...sessions].reverse().map((session) => (
             <li key={session.start}>
-              <strong>
-                {session.activity}
-                {session.end !== undefined && `, ${length(session.end - session.start)}`}
-              </strong>
-              <span>
-                {session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'} {tripsLine(session)}
-              </span>
-              <span class="meta">
-                {day(session.start)}
-                <button
-                  type="button"
-                  class="text"
-                  aria-label={`Remove ${session.activity}, ${day(session.start)}`}
-                  onClick={() => update({ sessions: sessions.filter((other) => other !== session) })}
-                >
-                  Remove
-                </button>
-              </span>
+              <Icon name={session.activity} />
+              <div>
+                <strong>
+                  {session.activity}
+                  {session.end !== undefined && `, ${length(session.end - session.start)}`}
+                </strong>
+                <span>
+                  {session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}{' '}
+                  {session.trips.length > 0 && tripsLine(session)}
+                </span>
+                <small>{day(session.start)}</small>
+              </div>
+              <button
+                type="button"
+                class="round"
+                aria-label={`Remove ${session.activity}, ${day(session.start)}`}
+                onClick={() => {
+                  setRemoved(session);
+                  update({ sessions: sessions.filter((other) => other !== session) });
+                }}
+              >
+                <Icon name="close" />
+              </button>
             </li>
           ))}
         </ul>
@@ -104,6 +127,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
           </div>
         )}
       </section>
+      {undo}
     </>
   );
 }

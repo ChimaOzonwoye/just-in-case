@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Logo } from './art';
 import { History } from './History';
-import { Result, Running } from './Session';
+import { animate, type Move } from './motion';
+import { Result, Running, wasAway } from './Session';
 import { Setup } from './Setup';
 import { Start, Welcome } from './Start';
 import { ACTIVITIES, clear, isSetUp, load, save, type Session, type State } from './state';
 
 export interface Screen {
   state: State;
-  latest: () => State;
   update: (change: Partial<State>) => void;
 }
 
@@ -24,72 +24,138 @@ const sceneOf = (activity: string) => SCENES[ACTIVITIES.indexOf(activity)] ?? 'o
 // instead of closing the app.
 const currentView = () => location.hash.slice(1);
 
+interface Shown {
+  state: State;
+  view: string;
+  saved: boolean;
+  finished?: Session;
+  // They came back to the phone and have not said why yet.
+  asking: boolean;
+}
+
+function screenOf({ state, view, finished }: Shown) {
+  if (state.active) return 'running';
+  if (finished) return 'result';
+  if (!state.welcomed || view === 'how') return 'welcome';
+  if (view === 'history') return 'history';
+  return view === 'setup' && state.person ? 'setup' : 'start';
+}
+
 export function App() {
-  const [state, setState] = useState(load);
-  const [saved, setSaved] = useState(true);
-  const [view, setView] = useState(currentView);
-  const [finished, setFinished] = useState<Session>();
-  const latest = useRef(state);
+  const [shown, setShown] = useState<Shown>(() => {
+    const state = load();
+    return { state, view: currentView(), saved: true, asking: !!state.active && wasAway(state.active) };
+  });
+  // Always the newest, even while the screen is still moving.
+  const now = useRef(shown);
 
-  function replace(next: State) {
-    latest.current = next;
-    setState(next);
+  function go(change: Partial<Shown>, move?: Move) {
+    now.current = { ...now.current, ...change };
+    const draw = () => setShown(now.current);
+    if (move) animate(move, draw);
+    else draw();
   }
 
-  function update(change: Partial<State>) {
-    const next = { ...latest.current, ...change };
-    setSaved(save(next));
-    replace(next);
+  function update(change: Partial<State>, more: Partial<Shown> = {}, move?: Move) {
+    const state = { ...now.current.state, ...change };
+    go({ ...more, state, saved: save(state) }, move);
   }
+
+  // A locked phone pauses the page before it can redraw, so this reads the
+  // latest state directly. It always listens, since people lock their phone
+  // right after they start, while the screen is still moving.
+  useLayoutEffect(() => {
+    const watch = () => {
+      const { active } = now.current.state;
+      if (!active) return;
+      if (document.visibilityState === 'hidden') {
+        if (active.leftAt === undefined) update({ active: { ...active, leftAt: Date.now() } });
+      } else if (wasAway(active)) {
+        go({ asking: true });
+      } else if (active.leftAt !== undefined) {
+        update({ active: { ...active, leftAt: undefined } });
+      }
+    };
+    document.addEventListener('visibilitychange', watch);
+    return () => document.removeEventListener('visibilitychange', watch);
+  }, []);
 
   useEffect(() => {
-    const show = () => setView(currentView());
+    // Some browsers slide the page themselves on a back swipe.
+    let moved = false;
+    const pop = (event: PopStateEvent) => {
+      moved = event.hasUAVisualTransition;
+    };
+    const show = () => {
+      const from = screenOf(now.current);
+      const view = currentView();
+      const to = screenOf({ ...now.current, view });
+      const deeper = (screen: string) => screen === 'setup' || screen === 'welcome';
+      go({ view }, moved || from === to ? undefined : deeper(to) ? 'forward' : deeper(from) ? 'back' : 'fade');
+      moved = false;
+    };
     // Another open copy may have saved something newer.
-    const sync = () => replace(load());
+    const sync = () => go({ state: load() });
+    addEventListener('popstate', pop);
     addEventListener('hashchange', show);
     addEventListener('storage', sync);
     return () => {
+      removeEventListener('popstate', pop);
       removeEventListener('hashchange', show);
       removeEventListener('storage', sync);
     };
   }, []);
 
-  const screen = { state, latest: () => latest.current, update };
-  const inSession = !!state.active || !!finished;
-  const welcome = !state.welcomed || view === 'how';
-  const tab = view === 'history' ? view : '';
+  const { state, saved, finished } = shown;
+  const on = screenOf(shown);
+  const screen = { state, update };
+  const inSession = on === 'running' || on === 'result';
+  const welcome = on === 'welcome';
+
+  // Replaces the address rather than adding to it, so going back later does not
+  // reopen a screen that is finished with.
+  function home() {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    return { view: '' };
+  }
 
   function leave() {
-    const { activity, person = '' } = latest.current;
-    update({ active: { activity, person, start: Date.now(), trips: [] } });
-    // Replaced rather than added, so going back later does not reopen setup.
-    if (location.hash) location.replace('#');
+    const { activity, person = '' } = now.current.state;
+    update({ active: { activity, person, start: Date.now(), trips: [] } }, home(), 'forward');
   }
 
   let body;
-  if (state.active) body = <Running {...screen} onFinished={setFinished} />;
-  else if (finished)
-    body = <Result session={finished} state={state} onDone={() => setFinished(undefined)} />;
-  else if (welcome)
+  if (on === 'running')
     body = (
-      <Welcome
-        onDone={() => {
-          update({ welcomed: true });
-          location.hash = '';
+      <Running
+        state={state}
+        asking={shown.asking}
+        onTrip={(active) => update({ active }, { asking: false }, 'back')}
+        onFinished={(session) =>
+          update(
+            { active: undefined, sessions: [...now.current.state.sessions, session] },
+            { finished: session, asking: false },
+            'forward',
+          )
+        }
+      />
+    );
+  else if (on === 'result')
+    body = (
+      <Result
+        session={finished!}
+        state={state}
+        onDone={() => go({ finished: undefined }, 'back')}
+        onHistory={() => {
+          history.pushState(null, '', '#history');
+          go({ finished: undefined, view: 'history' }, 'forward');
         }}
       />
     );
-  else if (view === 'history')
-    body = (
-      <History
-        {...screen}
-        onDelete={() => {
-          replace(clear());
-          location.hash = '';
-        }}
-      />
-    );
-  else if (view === 'setup' && state.person) body = <Setup {...screen} onLeave={leave} />;
+  else if (welcome) body = <Welcome onDone={() => update({ welcomed: true }, home(), 'forward')} />;
+  else if (on === 'history')
+    body = <History {...screen} onDelete={() => go({ state: clear(), ...home() }, 'back')} />;
+  else if (on === 'setup') body = <Setup {...screen} onLeave={leave} />;
   else
     body = (
       <Start
@@ -101,7 +167,9 @@ export function App() {
       />
     );
 
-  const scene = inSession || (!welcome && tab === '') ? sceneOf(finished?.activity ?? state.active?.activity ?? state.activity) : 'study';
+  const scene = inSession || on === 'start' || on === 'setup'
+    ? sceneOf(finished?.activity ?? state.active?.activity ?? state.activity)
+    : 'study';
 
   return (
     <div class="page" data-scene={scene}>
@@ -114,12 +182,19 @@ export function App() {
           {!inSession && !welcome && (
             <nav aria-label="Main">
               {TABS.map(({ view: target, icon, label }) => (
-                <a key={target} href={`#${target}`} aria-current={tab === target ? 'page' : undefined}>
-                  <Icon name={icon} />
+                <a key={target} href={`#${target}`} aria-current={(on === 'history') === (target === 'history') ? 'page' : undefined}>
+                  <span>
+                    <Icon name={icon} />
+                  </span>
                   {label}
                 </a>
               ))}
             </nav>
+          )}
+          {!inSession && !welcome && (
+            <a class="round" href="#how" aria-label="How it works">
+              <Icon name="help" />
+            </a>
           )}
         </div>
       </header>
