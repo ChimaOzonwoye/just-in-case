@@ -1,6 +1,6 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
-import type { Screen } from './App';
-import { FaceDownPhone } from './art';
+import { useState } from 'preact/hooks';
+import { Dots, PhoneDown } from './art';
+import { animate } from './motion';
 import { QUIET } from './phoneSteps';
 import { Title } from './Title';
 import {
@@ -20,50 +20,32 @@ import {
 const GLANCE = 5_000;
 const FORGOTTEN = 3 * 60 * 60_000;
 
-const wasAway = (active: Active) => active.leftAt !== undefined && Date.now() - active.leftAt >= GLANCE;
+export const wasAway = (active: Active) => active.leftAt !== undefined && Date.now() - active.leftAt >= GLANCE;
 const quiet = (state: State) => (isSetUp(state) ? QUIET[state.phone!] : 'Do Not Disturb');
 
-export function Running({ state, latest, update, onFinished }: Screen & { onFinished: (session: Session) => void }) {
+interface RunningProps {
+  state: State;
+  asking: boolean;
+  onTrip: (active: Active) => void;
+  onFinished: (session: Session) => void;
+}
+
+export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
   const active = state.active!;
-  const [asking, setAsking] = useState(() => wasAway(active));
   const [ending, setEnding] = useState<{ end?: number }>();
   const away = active.leftAt === undefined ? 0 : Date.now() - active.leftAt;
   const person = inSentence(active.person);
 
-  // A locked phone pauses the page before it can redraw, so this reads the
-  // latest state directly instead of waiting for the next render. It listens from
-  // the first moment, since people lock their phone right after they start.
-  useLayoutEffect(() => {
-    const watch = () => {
-      const now = latest().active;
-      if (!now) return;
-      if (document.visibilityState === 'hidden') {
-        if (now.leftAt === undefined) update({ active: { ...now, leftAt: Date.now() } });
-      } else if (wasAway(now)) {
-        setAsking(true);
-      } else if (now.leftAt !== undefined) {
-        update({ active: { ...now, leftAt: undefined } });
-      }
-    };
-    document.addEventListener('visibilitychange', watch);
-    return () => document.removeEventListener('visibilitychange', watch);
-  }, []);
-
-  function trip(why: Why) {
-    update({ active: { ...active, leftAt: undefined, trips: [...active.trips, why] } });
-    setAsking(false);
-  }
+  const trip = (why: Why) => onTrip({ ...active, leftAt: undefined, trips: [...active.trips, why] });
 
   function finish(end?: number) {
     if (active.trips.includes('person')) close(true, end);
-    else setEnding({ end });
+    else animate('forward', () => setEnding({ end }));
   }
 
   function close(needed: boolean, end?: number) {
     const { leftAt, ...rest } = active;
-    const session: Session = { ...rest, needed, ...(end === undefined ? {} : { end }) };
-    update({ active: undefined, sessions: [...state.sessions, session] });
-    onFinished(session);
+    onFinished({ ...rest, needed, ...(end === undefined ? {} : { end }) });
   }
 
   if (ending) {
@@ -81,7 +63,7 @@ export function Running({ state, latest, update, onFinished }: Screen & { onFini
             It couldn’t wait
           </button>
         </div>
-        <button type="button" class="text center" onClick={() => setEnding(undefined)}>
+        <button type="button" class="text center" onClick={() => animate('back', () => setEnding(undefined))}>
           Back
         </button>
       </div>
@@ -119,7 +101,9 @@ export function Running({ state, latest, update, onFinished }: Screen & { onFini
 
   return (
     <div class="running" key={active.trips.length}>
-      <FaceDownPhone />
+      <div class="stage">
+        <PhoneDown />
+      </div>
       <Title>{active.trips.length ? 'Now leave it there again' : 'Now leave it in another room'}</Title>
       <ol class="how">
         <li>
@@ -146,7 +130,16 @@ export function tripsLine({ trips }: Session): string {
   return habit === trips.length ? `${went}, just to check.` : `${went}, ${times(habit)} just to check.`;
 }
 
-export function Result({ session, state, onDone }: { session: Session; state: State; onDone: () => void }) {
+interface ResultProps {
+  session: Session;
+  state: State;
+  onDone: () => void;
+  onHistory: () => void;
+}
+
+export function Result({ session, state, onDone, onHistory }: ResultProps) {
+  const { sessions } = state;
+  const waited = sessions.filter(({ needed }) => !needed).length;
   return (
     <div class="result" key="result">
       <p class="since">
@@ -155,14 +148,22 @@ export function Result({ session, state, onDone }: { session: Session; state: St
       </p>
       <Title>{session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}</Title>
       <p class="lead">{tripsLine(session)}</p>
+      {sessions.length > 1 && (
+        <div class="sofar">
+          <Dots sessions={sessions} />
+          <p>
+            So far, it could wait {waited} of {sessions.length} times.
+          </p>
+        </div>
+      )}
       <p class="tip">Turn off {quiet(state)} to hear from everyone again.</p>
       <div class="push">
         <button type="button" class="main" onClick={onDone}>
           Done
         </button>
-        <a class="text center" href="#history" onClick={onDone}>
-          See how often it could wait
-        </a>
+        <button type="button" class="text center" onClick={onHistory}>
+          See your history
+        </button>
       </div>
     </div>
   );
