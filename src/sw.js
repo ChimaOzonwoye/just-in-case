@@ -8,10 +8,11 @@ self.addEventListener('install', (event) => {
       cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))),
     ),
   );
+  // Safe to take over at once: an open page has already loaded all its code,
+  // and every answer is saved as soon as it is given.
+  self.skipWaiting();
 });
 
-// A new version waits until every open copy of the app is closed. Taking over
-// sooner could change the app while someone is partway through an answer.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -22,14 +23,22 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const saved = (wanted) => caches.open(CACHE).then((cache) => cache.match(wanted, { ignoreVary: true }));
+
+// The page itself comes from the network so that a refresh always shows the
+// latest version. A slow or missing connection falls back to the saved copy.
+async function openPage() {
+  try {
+    const response = await fetch('./', { cache: 'no-cache', signal: AbortSignal.timeout(3000) });
+    if (response.ok) return response;
+  } catch {}
+  return (await saved('./')) ?? fetch('./');
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  const wanted = request.mode === 'navigate' ? './' : request;
   event.respondWith(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.match(wanted, { ignoreVary: true }))
-      .then((hit) => hit ?? fetch(request)),
+    request.mode === 'navigate' ? openPage() : saved(request).then((hit) => hit ?? fetch(request)),
   );
 });
