@@ -1,3 +1,5 @@
+import type { Rules } from './rules';
+
 export interface Definition {
   text: string;
   savedAt: string;
@@ -5,6 +7,7 @@ export interface Definition {
 
 interface Records {
   definition: Definition;
+  rules: Rules;
 }
 
 const DB_NAME = 'just-in-case';
