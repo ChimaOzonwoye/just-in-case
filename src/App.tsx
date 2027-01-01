@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Logo } from './art';
 import { History } from './History';
-import { People, Setup } from './People';
 import { Result, Running } from './Session';
+import { Setup } from './Setup';
 import { Start, Welcome } from './Start';
-import { ACTIVITIES, clear, load, save, type Session, type State } from './state';
+import { ACTIVITIES, clear, isSetUp, load, save, type Session, type State } from './state';
 
 export interface Screen {
   state: State;
@@ -15,7 +15,6 @@ export interface Screen {
 const TABS = [
   { view: '', icon: 'start', label: 'Start' },
   { view: 'history', icon: 'history', label: 'History' },
-  { view: 'people', icon: 'people', label: 'People' },
 ];
 
 const SCENES = ['study', 'work', 'people'];
@@ -58,7 +57,14 @@ export function App() {
   const screen = { state, latest: () => latest.current, update };
   const inSession = !!state.active || !!finished;
   const welcome = !state.welcomed || view === 'how';
-  const tab = view === 'setup' ? 'people' : TABS.some((item) => item.view === view) ? view : '';
+  const tab = view === 'history' ? view : '';
+
+  function leave() {
+    const { activity, person = '' } = latest.current;
+    update({ active: { activity, person, start: Date.now(), trips: [] } });
+    // Replaced rather than added, so going back later does not reopen setup.
+    if (location.hash) location.replace('#');
+  }
 
   let body;
   if (state.active) body = <Running {...screen} onFinished={setFinished} />;
@@ -67,7 +73,6 @@ export function App() {
   else if (welcome)
     body = (
       <Welcome
-       
         onDone={() => {
           update({ welcomed: true });
           location.hash = '';
@@ -84,9 +89,17 @@ export function App() {
         }}
       />
     );
-  else if (view === 'setup' && state.people.length) body = <Setup {...screen} />;
-  else if (tab === 'people') body = <People {...screen} />;
-  else body = <Start {...screen} />;
+  else if (view === 'setup' && state.person) body = <Setup {...screen} onLeave={leave} />;
+  else
+    body = (
+      <Start
+        {...screen}
+        onLeave={() => {
+          if (state.person && !isSetUp(state)) location.hash = 'setup';
+          else leave();
+        }}
+      />
+    );
 
   const scene = inSession || (!welcome && tab === '') ? sceneOf(finished?.activity ?? state.active?.activity ?? state.activity) : 'study';
 
@@ -113,13 +126,20 @@ export function App() {
       <main>
         {!saved && (
           <p class="notice" role="alert">
-            This browser is not letting the app save. You can keep going, but it may be gone next time.
+            Your browser isn’t saving this. Leave private browsing to keep your history.
           </p>
         )}
-        {!inSession && <p class="fine desktop">Made for your phone. Open this page there to use it for real.</p>}
         {body}
+        {!inSession && (
+          <aside class="desktop">
+            <img src="./open-on-phone.svg" alt="" width="112" height="112" />
+            <p>
+              <strong>Take it with you</strong>
+              Point your phone’s camera here to open Just in Case on it.
+            </p>
+          </aside>
+        )}
       </main>
-      <footer>Everything stays on this device.</footer>
     </div>
   );
 }

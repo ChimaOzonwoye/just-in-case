@@ -1,42 +1,34 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Screen } from './App';
-import { Title } from './Title';
 import { FaceDownPhone } from './art';
 import { QUIET } from './phoneSteps';
-import { clock, count, isSetUp, length, list, times, type Active, type Session, type State, type Why } from './state';
+import { Title } from './Title';
+import {
+  inSentence,
+  isSetUp,
+  length,
+  startSentence,
+  times,
+  type Active,
+  type Session,
+  type State,
+  type Why,
+} from './state';
 
-export const WHY: Record<Why, { label: string; note: string }> = {
-  nothing: { label: 'Just in case', note: 'Nothing had come in' },
-  waited: { label: 'A message or call', note: 'It could have waited' },
-  urgent: { label: 'Something urgent', note: 'It could not wait' },
-  needed: { label: 'I needed my phone', note: 'For something else' },
-};
-
-// Screens switch off for a moment when a phone is turned over or a call comes
-// in. Anything shorter than this is not treated as picking the phone up.
+// Screens switch off for a moment when a phone is moved or a call comes in.
+// Anything shorter than this is not treated as coming back.
 const GLANCE = 5_000;
 const FORGOTTEN = 3 * 60 * 60_000;
 
-export const wasAway = (active: Active) => active.leftAt !== undefined && Date.now() - active.leftAt >= GLANCE;
-
-const Reasons = ({ onPick }: { onPick: (why: Why) => void }) => (
-  <div class="reasons">
-    {(Object.keys(WHY) as Why[]).map((why) => (
-      <button key={why} type="button" onClick={() => onPick(why)}>
-        <strong>{WHY[why].label}</strong>
-        {WHY[why].note}
-      </button>
-    ))}
-  </div>
-);
+const wasAway = (active: Active) => active.leftAt !== undefined && Date.now() - active.leftAt >= GLANCE;
+const quiet = (state: State) => (isSetUp(state) ? QUIET[state.phone!] : 'Do Not Disturb');
 
 export function Running({ state, latest, update, onFinished }: Screen & { onFinished: (session: Session) => void }) {
   const active = state.active!;
   const [asking, setAsking] = useState(() => wasAway(active));
   const [ending, setEnding] = useState<{ end?: number }>();
-  const [noted, setNoted] = useState(false);
   const away = active.leftAt === undefined ? 0 : Date.now() - active.leftAt;
-  const people = list(state.people.map((person) => person.name));
+  const person = inSentence(active.person);
 
   // A locked phone pauses the page before it can redraw, so this reads the
   // latest state directly instead of waiting for the next render. It listens from
@@ -48,7 +40,6 @@ export function Running({ state, latest, update, onFinished }: Screen & { onFini
       if (document.visibilityState === 'hidden') {
         if (now.leftAt === undefined) update({ active: { ...now, leftAt: Date.now() } });
       } else if (wasAway(now)) {
-        setNoted(false);
         setAsking(true);
       } else if (now.leftAt !== undefined) {
         update({ active: { ...now, leftAt: undefined } });
@@ -58,20 +49,19 @@ export function Running({ state, latest, update, onFinished }: Screen & { onFini
     return () => document.removeEventListener('visibilitychange', watch);
   }, []);
 
-  function note(why: Why) {
-    update({ active: { ...active, leftAt: undefined, checks: [...active.checks, { at: Date.now(), why }] } });
+  function trip(why: Why) {
+    update({ active: { ...active, leftAt: undefined, trips: [...active.trips, why] } });
     setAsking(false);
-    setNoted(true);
   }
 
   function finish(end?: number) {
-    if (active.checks.some((check) => check.why === 'urgent')) return close(true, end);
-    setEnding({ end });
+    if (active.trips.includes('person')) close(true, end);
+    else setEnding({ end });
   }
 
-  function close(urgent: boolean, end?: number) {
-    const { activity, start, checks } = active;
-    const session: Session = { activity, start, checks, urgent, ...(end === undefined ? {} : { end }) };
+  function close(needed: boolean, end?: number) {
+    const { leftAt, ...rest } = active;
+    const session: Session = { ...rest, needed, ...(end === undefined ? {} : { end }) };
     update({ active: undefined, sessions: [...state.sessions, session] });
     onFinished(session);
   }
@@ -79,20 +69,16 @@ export function Running({ state, latest, update, onFinished }: Screen & { onFini
   if (ending) {
     return (
       <div class="ask" key="end">
-        <Title>Did anything urgent come in?</Title>
-        {state.words ? (
-          <p class="lead">You said an emergency is: “{state.words}”</p>
-        ) : (
-          <p class="lead">You decide what counts. Have a look if you are not sure.</p>
-        )}
+        <Title>Did {person} need you?</Title>
+        <p class="lead">Check your calls and messages first.</p>
         <div class="reasons">
           <button type="button" onClick={() => close(false, ending.end)}>
             <strong>No</strong>
-            Nothing that could not wait
+            It could wait
           </button>
           <button type="button" onClick={() => close(true, ending.end)}>
             <strong>Yes</strong>
-            Something could not wait
+            It couldn’t wait
           </button>
         </div>
         <button type="button" class="text center" onClick={() => setEnding(undefined)}>
@@ -103,113 +89,79 @@ export function Running({ state, latest, update, onFinished }: Screen & { onFini
   }
 
   if (asking) {
+    const reasons: [Why, string, string][] = [
+      ['person', `${startSentence(active.person)} needed me`, 'It couldn’t wait'],
+      ['habit', 'Just checking', 'Nothing was waiting for me'],
+      ['needed', 'I needed my phone', 'Maps, music, a quick search'],
+    ];
     return (
       <div class="ask" key="ask">
-        <Title>Why did you pick it up?</Title>
-        <p class="lead">{away ? `You put it down ${length(away)} ago.` : 'One tap, then put it back down.'}</p>
-        <Reasons onPick={note} />
-        {away >= FORGOTTEN ? (
-          <button type="button" class="main" onClick={() => finish()}>
-            I finished a while ago
-          </button>
-        ) : (
-          <button type="button" class="main" onClick={() => finish(Date.now())}>
-            I’m finished
-          </button>
-        )}
-        {!away && (
-          <button type="button" class="text center" onClick={() => setAsking(false)}>
-            Back
-          </button>
-        )}
+        <Title>What brought you back?</Title>
+        <p class="lead">You left your phone alone for {length(away)}.</p>
+        <div class="reasons">
+          {reasons.map(([why, label, note]) => (
+            <button key={why} type="button" onClick={() => trip(why)}>
+              <strong>{label}</strong>
+              {note}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          class="main"
+          onClick={() => finish(away >= FORGOTTEN ? undefined : Date.now())}
+        >
+          {away >= FORGOTTEN ? 'I was done a while ago' : 'I’m done'}
+        </button>
       </div>
     );
   }
 
   return (
-    <div class="running" key="running">
+    <div class="running" key={active.trips.length}>
       <FaceDownPhone />
-      <p class="since">
-        {active.activity}, since {clock(active.start)}
-      </p>
-      <Title>Lock your phone and turn it over</Title>
-      <p class="lead">Leave this page open. When you come back, one tap says why.</p>
-      {isSetUp(state) ? (
-        <p class="tip">
-          Turn on {QUIET[state.phone!]} first. {people} can still get through.
-        </p>
-      ) : (
-        <p class="tip">This page does not silence your phone or make a sound.</p>
+      <Title>{active.trips.length ? 'Now leave it there again' : 'Now leave it in another room'}</Title>
+      <ol class="how">
+        <li>
+          Turn on {quiet(state)}.{isSetUp(state) && ` Only calls from ${person} get through.`}
+        </li>
+        <li>{active.person ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
+        <li>Put it somewhere you’d have to get up for.</li>
+      </ol>
+      {(active.activity === 'Studying' || active.activity === 'Work') && (
+        <p class="tip">On a laptop? Close the social tabs too.</p>
       )}
-      <p class="noted" role="status">
-        {noted && (
-          <>
-            Noted. {count(active.checks.length, 'check')} so far.{' '}
-            <button
-              type="button"
-              class="text"
-              onClick={() => {
-                update({ active: { ...active, checks: active.checks.slice(0, -1) } });
-                setNoted(false);
-              }}
-            >
-              Undo
-            </button>
-          </>
-        )}
-      </p>
-      <div class="pair">
-        <button type="button" class="outline" onClick={() => setAsking(true)}>
-          I checked it
-        </button>
-        <button type="button" class="outline" onClick={() => finish(Date.now())}>
-          I’m finished
-        </button>
-      </div>
+      <button type="button" class="outline" onClick={() => finish(Date.now())}>
+        I’m done
+      </button>
     </div>
   );
 }
 
-export function checksLine({ checks }: Session): string {
-  if (!checks.length) return 'You did not check your phone.';
-  const idle = checks.filter((check) => check.why === 'nothing').length;
-  const all = `You checked your phone ${times(checks.length)}`;
-  if (!idle) return `${all}.`;
-  if (checks.length === 1) return `${all}, just in case.`;
-  return `${all}. ${idle === checks.length ? (idle === 2 ? 'Both were' : 'Every one was') : idle === 1 ? 'One was' : `${idle} were`} just in case.`;
+export function tripsLine({ trips }: Session): string {
+  if (!trips.length) return 'You left your phone alone the whole time.';
+  const habit = trips.filter((why) => why === 'habit').length;
+  const went = `You went back ${times(trips.length)}`;
+  if (!habit) return `${went}.`;
+  return habit === trips.length ? `${went}, just to check.` : `${went}, ${times(habit)} just to check.`;
 }
 
-export function Result({
-  session,
-  state,
-  onDone,
-}: {
-  session: Session;
-  state: State;
-  onDone: () => void;
-}) {
+export function Result({ session, state, onDone }: { session: Session; state: State; onDone: () => void }) {
   return (
     <div class="result" key="result">
       <p class="since">
         {session.activity}
         {session.end !== undefined && `, ${length(session.end - session.start)}`}
       </p>
-      <Title>{session.urgent ? 'Something urgent came in.' : 'Nothing urgent came in.'}</Title>
-      <p class="lead">{checksLine(session)}</p>
-      {session.urgent && !isSetUp(state) && (
-        <a class="card link" href="#people" onClick={onDone}>
-          <span>
-            <strong>Make sure you hear it next time</strong>
-            Choose who gets through
-          </span>
-        </a>
-      )}
+      <Title>{session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}</Title>
+      <p class="lead">{tripsLine(session)}</p>
+      <p class="tip">Turn off {quiet(state)} to hear from everyone again.</p>
       <div class="push">
         <button type="button" class="main" onClick={onDone}>
           Done
         </button>
         <a class="text center" href="#history" onClick={onDone}>
-          See all my sessions
+          See how often it could wait
         </a>
       </div>
     </div>
