@@ -66,7 +66,14 @@ body {
 [data-scene='other'] { --scene: #1d5c52; }
 
 header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
   font-weight: 650;
+}
+
+header img {
+  border-radius: 0.55rem;
 }
 
 main {

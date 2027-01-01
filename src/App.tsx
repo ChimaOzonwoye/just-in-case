@@ -121,7 +121,10 @@ export function App() {
 
   return (
     <div class="page" data-scene={place?.scene}>
-      <header>Just in Case</header>
+      <header>
+        <img src="./icon.svg" alt="" width="36" height="36" />
+        Just in Case
+      </header>
       <main>
         {saveFailed && (
           <p class="notice" role="alert">
