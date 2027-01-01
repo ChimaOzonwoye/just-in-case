@@ -55,6 +55,7 @@ body {
   --text: #ffffff;
   --soft: #ffffff;
   --accent: #ffffff;
+  --on-accent: #17231f;
   color: var(--text);
   background: var(--scene);
 }
@@ -277,19 +278,19 @@ main > .message {
 
 .answers button {
   min-height: 3.5rem;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--accent);
   background: transparent;
-  color: #ffffff;
+  color: var(--accent);
 }
 
 .answers button[aria-current] {
-  background: #ffffff;
-  color: #17231f;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 @media (hover: hover) {
   .answers button:not([aria-current]):hover {
-    background: rgb(255 255 255 / 0.14);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 }
 
@@ -346,16 +347,45 @@ button.cell {
   line-height: 1.2;
 }
 
-button.cell[data-answer='call'] {
-  border-color: #f4c27a;
-  background: #f4c27a;
-  color: #17231f;
-}
-
 button.cell[data-answer='wait'] {
   border-color: var(--line);
   background: transparent;
   color: var(--text);
+}
+
+button.claim {
+  display: block;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.reminder {
+  margin: 1rem 0 0;
+}
+
+h2 {
+  margin: 0.5rem 0;
+  font-size: 1.125rem;
+}
+
+ul {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+li + li {
+  margin-top: 0.4rem;
 }
 
 blockquote {

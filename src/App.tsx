@@ -4,6 +4,7 @@ import { Picker } from './Picker';
 import {
   describe,
   getAnswer,
+  isSign,
   MAX_PEOPLE,
   MAX_SITUATIONS,
   messages,
@@ -12,8 +13,11 @@ import {
   setAnswer,
   situation,
   SITUATION_NAMES,
+  upgrade,
   type Answer,
+  type Claim,
   type Rules,
+  type Sign,
 } from './rules';
 import { Drawing, Message } from './Scene';
 import { load, save } from './storage';
@@ -22,27 +26,58 @@ import { load, save } from './storage';
 // in the browser would be missing after installing.
 const shouldInstallFirst = 'standalone' in navigator && !navigator.standalone && navigator.maxTouchPoints > 0;
 
-const EMPTY: Rules = { people: [], situations: [], answers: {} };
-const ANSWERS: Answer[] = ['now', 'call', 'wait'];
+const EMPTY: Rules = { people: [], claims: {}, situations: [], answers: {} };
+const ANSWERS: Answer[] = ['now', 'wait'];
 const BUTTON_TEXT: Record<Answer, string> = {
   now: 'Answer now',
-  call: 'Only if they call',
   wait: 'It can wait',
 };
-const CELL_TEXT: Record<Answer, string> = { now: 'Now', call: 'If they call', wait: 'Waits' };
+const CELL_TEXT: Record<Answer, string> = { now: 'Now', wait: 'Waits' };
+const CLAIM_TEXT: Record<Claim, string> = {
+  any: 'Any text is urgent',
+  none: 'Not urgent',
+  call: 'Urgent if they call',
+  twice: 'Urgent if they call twice',
+  word: 'Urgent with a word',
+};
+const SIGNS: Record<Sign, { choose: string; reminder: string; tell: string }> = {
+  call: {
+    choose: 'They call',
+    reminder: 'You said they call when it is urgent. This is only a text.',
+    tell: 'If it is urgent, call me.',
+  },
+  twice: {
+    choose: 'They call twice in a row',
+    reminder: 'You said they call twice when it is urgent. This is only a text.',
+    tell: 'If it is urgent, call me twice in a row.',
+  },
+  word: {
+    choose: 'They use a word we agree on',
+    reminder: 'You said they use an agreed word when it is urgent. This text does not have it.',
+    tell: 'If it is urgent, start your text with the word we agreed on.',
+  },
+};
 
-type Step = 'loading' | 'unavailable' | 'welcome' | 'words' | 'people' | 'situations' | 'react' | 'pattern';
+type Step = 'loading' | 'unavailable' | 'welcome' | 'words' | 'people' | 'claims' | 'situations' | 'react' | 'pattern';
 
 const firstUnanswered = (rules: Rules) =>
   messages(rules).findIndex(({ person, place }) => !getAnswer(rules, person, place));
 
 const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
 
+const isComplete = (rules: Rules) =>
+  rules.people.length > 0 && rules.situations.length > 1 && !unclaimed(rules) && firstUnanswered(rules) === -1;
+
+const unclaimed = (rules: Rules) => rules.people.find((person) => !rules.claims[person]);
+
 export function App() {
   const [step, setStep] = useState<Step>('loading');
   const [words, setWords] = useState('');
   const [rules, setRules] = useState<Rules>(EMPTY);
   const [position, setPosition] = useState(0);
+  const [asking, setAsking] = useState('');
+  const [choosingSign, setChoosingSign] = useState(false);
+  const [editingClaim, setEditingClaim] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef(false);
@@ -52,10 +87,12 @@ export function App() {
       ([definition, saved]) => {
         setWords(definition?.text ?? '');
         if (!saved) return setStep(definition ? 'people' : 'welcome');
-        setRules(saved);
-        if (saved.people.length === 0) setStep('people');
-        else if (saved.situations.length < 2) setStep('situations');
-        else showMessages(saved);
+        const current = upgrade(saved);
+        setRules(current);
+        if (current.people.length === 0) setStep('people');
+        else if (unclaimed(current)) showClaims(current);
+        else if (current.situations.length < 2) setStep('situations');
+        else showMessages(current);
       },
       () => setStep('unavailable'),
     );
@@ -66,7 +103,7 @@ export function App() {
     moveFocus.current = false;
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
-  }, [step, position]);
+  }, [step, position, asking, choosingSign]);
 
   function go(next: Step) {
     moveFocus.current = true;
@@ -92,10 +129,40 @@ export function App() {
     setStep('react');
   }
 
+  function showClaims(current: Rules) {
+    const person = unclaimed(current);
+    setChoosingSign(false);
+    if (!person) return setStep('situations');
+    setAsking(person);
+    setStep('claims');
+  }
+
+  async function claim(value: Claim) {
+    const next = { ...rules, claims: { ...rules.claims, [asking]: value } };
+    await update(next);
+    moveFocus.current = true;
+    setChoosingSign(false);
+    if (!editingClaim) return showClaims(next);
+    setEditingClaim(false);
+    setStep('pattern');
+  }
+
+  function backFromClaim() {
+    moveFocus.current = true;
+    if (choosingSign) return setChoosingSign(false);
+    if (editingClaim) {
+      setEditingClaim(false);
+      return setStep('pattern');
+    }
+    const earlier = rules.people[rules.people.indexOf(asking) - 1];
+    if (earlier) setAsking(earlier);
+    else setStep('people');
+  }
+
   function submitWords(event: TargetedSubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     keep(save('definition', { text: words.trim(), savedAt: new Date().toISOString() }));
-    go(firstUnanswered(rules) === -1 && rules.people.length ? 'pattern' : 'people');
+    go(isComplete(rules) ? 'pattern' : 'people');
   }
 
   // Moves on only once the answer is stored, so closing the app never loses it
@@ -192,7 +259,14 @@ export function App() {
               onChange={(people) => update({ ...rules, people })}
             />
             <div class="actions">
-              <button type="button" disabled={rules.people.length === 0} onClick={() => go('situations')}>
+              <button
+                type="button"
+                disabled={rules.people.length === 0}
+                onClick={() => {
+                  moveFocus.current = true;
+                  showClaims(rules);
+                }}
+              >
                 Next
               </button>
               <button type="button" class="quiet" onClick={() => go('words')}>
@@ -200,6 +274,54 @@ export function App() {
               </button>
             </div>
           </>
+        )}
+
+        {step === 'claims' && (
+          <div class="react">
+            <div key={`${asking} ${choosingSign}`} class="arrive">
+              {title(
+                choosingSign
+                  ? 'How will you know which is which?'
+                  : `Is any text from ${nameInSentence(asking)} an emergency?`,
+              )}
+              <p>
+                {choosingSign
+                  ? `Pick the sign that a message from ${nameInSentence(asking)} is urgent.`
+                  : 'Think of an ordinary day, and everything they send you.'}
+              </p>
+            </div>
+            <div class="answers">
+              {(choosingSign
+                ? (Object.keys(SIGNS) as Sign[]).map((sign) => [SIGNS[sign].choose, rules.claims[asking] === sign, () => claim(sign)] as const)
+                : ([
+                    ['Yes, any text', rules.claims[asking] === 'any', () => claim('any')],
+                    [
+                      'Only some',
+                      isSign(rules.claims[asking]),
+                      () => {
+                        moveFocus.current = true;
+                        setChoosingSign(true);
+                      },
+                    ],
+                    ['No', rules.claims[asking] === 'none', () => claim('none')],
+                  ] as const)
+              ).map(([text, chosen, choose]) => (
+                <button key={text} type="button" aria-current={chosen ? 'true' : undefined} onClick={choose}>
+                  {text}
+                </button>
+              ))}
+            </div>
+            <div class="progress">
+              <button type="button" class="text" onClick={backFromClaim}>
+                Back
+              </button>
+              {!editingClaim && (
+                <span>
+                  {rules.people.indexOf(asking) + 1} of {rules.people.length}
+                </span>
+              )}
+            </div>
+          </div>
         )}
 
         {step === 'situations' && (
@@ -242,6 +364,9 @@ export function App() {
                 </>,
               )}
               <Message person={current.person} />
+              {isSign(rules.claims[current.person]) && (
+                <p class="reminder">{SIGNS[rules.claims[current.person] as Sign].reminder}</p>
+              )}
             </div>
             <div class="answers">
               {ANSWERS.map((value) => (
@@ -294,7 +419,21 @@ export function App() {
               <tbody>
                 {rules.people.map((person) => (
                   <tr key={person}>
-                    <th scope="row">{person}</th>
+                    <th scope="row">
+                      {person}
+                      <button
+                        type="button"
+                        class="claim"
+                        aria-label={`${person}: ${CLAIM_TEXT[rules.claims[person]]}. Change`}
+                        onClick={() => {
+                          setAsking(person);
+                          setEditingClaim(true);
+                          go('claims');
+                        }}
+                      >
+                        {CLAIM_TEXT[rules.claims[person]]}
+                      </button>
+                    </th>
                     {rules.situations.map((name) => {
                       const value = getAnswer(rules, person, name)!;
                       return (
@@ -305,7 +444,7 @@ export function App() {
                             data-answer={value}
                             aria-label={`${person}, ${name}: ${CELL_TEXT[value]}. Change`}
                             onClick={() =>
-                              update(setAnswer(rules, person, name, ANSWERS[(ANSWERS.indexOf(value) + 1) % 3]))
+                              update(setAnswer(rules, person, name, ANSWERS[(ANSWERS.indexOf(value) + 1) % 2]))
                             }
                           >
                             {CELL_TEXT[value]}
@@ -318,6 +457,23 @@ export function App() {
               </tbody>
             </table>
             <p>Keep it, or tap any answer to change it.</p>
+            {rules.people.some((person) => isSign(rules.claims[person])) && (
+              <section>
+                <h2>Tell them the sign</h2>
+                <ul>
+                  {rules.people.map((person) => {
+                    const sign = rules.claims[person];
+                    return (
+                      isSign(sign) && (
+                        <li key={person}>
+                          <strong>{person}:</strong> “{SIGNS[sign].tell}”
+                        </li>
+                      )
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
             {words.trim() && (
               <blockquote>
                 <span>An emergency, in your words</span>

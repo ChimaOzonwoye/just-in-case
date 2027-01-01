@@ -4,9 +4,10 @@ const WORDS = 'My mom texting, or my sister calling.';
 const tap = (page, name) => page.getByRole('button', { name, exact: true }).click();
 const heading = (page, name) => page.getByRole('heading', { level: 1, name });
 
-async function pick(page, people = ['Mom', 'Friend'], situations = ['Work', 'Studying']) {
-  for (const person of people) await tap(page, person);
+async function pick(page, { claims = ['Yes, any text', 'No'], situations = ['Work', 'Studying'] } = {}) {
+  for (const person of ['Mom', 'Friend']) await tap(page, person);
   await tap(page, 'Next');
+  for (const choice of claims) await tap(page, choice);
   for (const name of situations) await tap(page, name);
   await tap(page, 'Next');
 }
@@ -38,7 +39,7 @@ test('shows the gap between situations without typing anything', async ({ page }
   await tap(page, 'Answer now');
   await tap(page, 'Answer now');
   await expect(page.locator('.finding')).toHaveText(
-    'A text from your friend can wait while you are at work, but gets an answer right away while you are studying.',
+    'You said a text from your friend is not an emergency. It can wait while you are at work, but gets an answer while you are studying.',
   );
 });
 
@@ -59,12 +60,37 @@ test('picks up at the same message after a reload', async ({ page }) => {
   await expect(heading(page, 'You are at work. Your friend texts you.')).toBeVisible();
 });
 
-test('changes an answer from the pattern', async ({ page }) => {
+test('puts the claim next to the answers', async ({ page }) => {
+  await start(page);
+  await pick(page);
+  for (const choice of ['It can wait', 'It can wait', 'Answer now', 'It can wait']) await tap(page, choice);
+  await expect(page.locator('.finding')).toHaveText(
+    'You said any text from Mom is an emergency. It can wait while you are at work, but gets an answer while you are studying.',
+  );
+
+  await page.getByRole('button', { name: 'Mom, Work: Waits. Change' }).click();
+  await expect(page.locator('.finding')).toHaveText(
+    'What you said and what you would do match in every situation you picked.',
+  );
+});
+
+test('asks for a sign when only some texts are urgent', async ({ page }) => {
+  await start(page);
+  await pick(page, { claims: ['Only some', 'They call twice in a row', 'No'] });
+  await expect(page.getByText('This is only a text.')).toBeVisible();
+  for (const choice of ['It can wait', 'It can wait', 'Answer now', 'It can wait']) await tap(page, choice);
+  await expect(page.locator('.finding')).toHaveText(
+    'You said only some texts from Mom are an emergency. An ordinary one can wait while you are at work, but gets an answer while you are studying.',
+  );
+  await expect(page.getByRole('listitem')).toHaveText(['Mom: “If it is urgent, call me twice in a row.”']);
+});
+
+test('changes a claim from the pattern', async ({ page }) => {
   await finish(page);
-  await page.getByRole('button', { name: 'Friend, Work: Waits. Change' }).click();
-  await expect(page.locator('.finding')).toHaveText('You gave each person the same answer in every situation.');
-  await page.getByRole('button', { name: 'Friend, Work: Now. Change' }).click();
-  await expect(page.locator('.finding')).toContainText('can wait unless they call while you are at work');
+  await page.getByRole('button', { name: 'Friend: Not urgent. Change' }).click();
+  await expect(heading(page, 'Is any text from your friend an emergency?')).toBeFocused();
+  await tap(page, 'Yes, any text');
+  await expect(page.locator('.finding')).toContainText('You said any text from your friend is an emergency.');
 });
 
 test('goes back to an earlier message', async ({ page }) => {
@@ -83,6 +109,8 @@ test('asks only about a person added later', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Add someone' }).fill('Coach');
   await tap(page, 'Add');
   await tap(page, 'Next');
+  await expect(heading(page, 'Is any text from Coach an emergency?')).toBeVisible();
+  await tap(page, 'No');
   await tap(page, 'Next');
   await expect(heading(page, 'You are at work. Coach texts you.')).toBeVisible();
   await tap(page, 'It can wait');
@@ -95,6 +123,7 @@ test('reads well with a situation the person named', async ({ page }) => {
   await start(page);
   await tap(page, 'Mom');
   await tap(page, 'Next');
+  await tap(page, 'Yes, any text');
   await tap(page, 'Work');
   await tap(page, 'Add your own');
   await page.getByRole('textbox', { name: 'Add your own' }).fill('No phone zone');
@@ -104,7 +133,7 @@ test('reads well with a situation the person named', async ({ page }) => {
   await expect(heading(page, '“No phone zone” Mom texts you.')).toBeVisible();
   await tap(page, 'It can wait');
   await expect(page.locator('.finding')).toHaveText(
-    'A text from Mom can wait during “No phone zone”, but gets an answer right away while you are at work.',
+    'You said any text from Mom is an emergency. It can wait during “No phone zone”, but gets an answer while you are at work.',
   );
 });
 
@@ -114,29 +143,49 @@ test('needs two situations and stops at the limit', async ({ page }) => {
   for (const person of ['Mom', 'Dad', 'Partner', 'Friend']) await tap(page, person);
   await expect(page.getByRole('button', { name: 'Manager' })).toBeDisabled();
   await tap(page, 'Next');
+  for (let i = 0; i < 4; i++) await tap(page, 'No');
   await tap(page, 'Work');
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
-test('opens the first version data and keeps its words', async ({ page }) => {
+async function storeEarlierData(page, records) {
   await page.goto('./manifest.webmanifest');
   await page.evaluate(
-    (text) =>
+    (entries) =>
       new Promise((resolve) => {
         const request = indexedDB.open('just-in-case', 1);
         request.onupgradeneeded = () => request.result.createObjectStore('records');
         request.onsuccess = () => {
           const transaction = request.result.transaction('records', 'readwrite');
-          transaction.objectStore('records').put({ text, savedAt: '' }, 'definition');
+          for (const [key, value] of entries) transaction.objectStore('records').put(value, key);
           transaction.oncomplete = () => resolve(request.result.close());
         };
       }),
-    WORDS,
+    Object.entries(records),
   );
   await page.goto('./');
+}
+
+test('keeps words saved by the first version', async ({ page }) => {
+  await storeEarlierData(page, { definition: { text: WORDS, savedAt: '' } });
   await expect(heading(page, 'Who messages you?')).toBeVisible();
   await tap(page, 'Back');
   await expect(page.getByLabel('What counts as an emergency for you?')).toHaveValue(WORDS);
+});
+
+test('keeps answers saved before claims existed', async ({ page }) => {
+  await storeEarlierData(page, {
+    rules: {
+      people: ['Dally'],
+      situations: ['Studying', 'Work'],
+      answers: { '["Dally","Studying"]': 'now', '["Dally","Work"]': 'call' },
+    },
+  });
+  await tap(page, 'Yes, any text');
+  await tap(page, 'Next');
+  await expect(page.locator('.finding')).toHaveText(
+    'You said any text from Dally is an emergency. It can wait while you are at work, but gets an answer while you are studying.',
+  );
 });
 
 test('says so when an answer cannot be saved', async ({ page }) => {
@@ -198,13 +247,19 @@ for (const colorScheme of ['light', 'dark']) {
       await tap(page, 'Add');
       await check('people');
       await tap(page, 'Next');
+      await check('claim');
+      await tap(page, 'Yes, any text');
+      await tap(page, 'No');
+      await tap(page, 'Only some');
+      await check('sign');
+      await tap(page, 'They use a word we agree on');
       for (const name of ['Work', 'Studying', 'Family and friends']) await tap(page, name);
       await check('situations');
       await tap(page, 'Next');
       for (let i = 0; i < 9; i++) {
         await expect(page.getByText(`${i + 1} of 9`)).toBeVisible();
         await check(`message-${i + 1}`);
-        await tap(page, ['Answer now', 'It can wait', 'Only if they call'][(i + Math.floor(i / 3)) % 3]);
+        await tap(page, ['Answer now', 'It can wait'][i % 2]);
       }
       await expect(heading(page, 'Your pattern')).toBeVisible();
       await check('pattern');
