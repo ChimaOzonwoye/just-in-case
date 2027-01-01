@@ -8,7 +8,7 @@ Just in Case is a web app for anyone who keeps their phone close "just in case" 
 
 People keep their phones close while studying, at work, and at gatherings with family and friends. The reason sounds responsible: someone might need me. Sometimes that is true, and sometimes it may be habit.
 
-One study of 37 smartphone users found that 89% of phone interactions were started by the person, not by a notification [1]. Other research describes phone checking as a habit [2] and reports that some students stay available in case someone needs them [3].
+One study analyzed 1,130 phone interactions recorded by 34 people and found that 89% were started by the user, not by a notification [1]. Other research describes phone checking as a habit [2] and reports that some students stay available in case someone needs them [3].
 
 That leads to one question: if a message would not pull you away from work, should it pull you away from studying, or from the people in front of you?
 
