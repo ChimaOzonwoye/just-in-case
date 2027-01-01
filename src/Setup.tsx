@@ -95,11 +95,14 @@ export function Setup({ rules, heading, onChange, onBack }: Props) {
             })}
           </ol>
           {done.length === steps.length && (
-            <p class="finding" role="status">
-              {someoneGetsThrough
-                ? 'You heard it work. While this is on, a quiet phone means no one you chose has used the sign you agreed on.'
-                : 'While this is on, a quiet phone is what you chose.'}
-            </p>
+            <div class="finished" role="status">
+              <h2>You can put your phone down now.</h2>
+              <p>
+                {someoneGetsThrough
+                  ? 'There is no just in case left to keep your screen on. You heard it work, so if someone you let through needs you, you will hear it.'
+                  : 'You chose to let everything wait, so there is nothing to check for.'}
+              </p>
+            </div>
           )}
           <p class="source">
             Steps checked on {checked} against{' '}

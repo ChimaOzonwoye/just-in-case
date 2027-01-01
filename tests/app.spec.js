@@ -200,6 +200,10 @@ test('says when a phone cannot match an answer', async ({ page }) => {
   await expect(page.locator('.allowed')).toContainText('no setting here for an agreed word');
   await expect(page.locator('.allowed')).toContainText('Everyone waits.');
   await expect(page.getByText('Test it:')).toHaveCount(0);
+
+  for (const box of await page.getByRole('checkbox').all()) await box.check();
+  await expect(page.getByText('You chose to let everything wait')).toBeVisible();
+  await expect(page.getByText('You heard it work')).toHaveCount(0);
 });
 
 test('remembers the phone and the finished steps', async ({ page }) => {
@@ -207,7 +211,9 @@ test('remembers the phone and the finished steps', async ({ page }) => {
   const boxes = page.getByRole('checkbox');
   const total = await boxes.count();
   for (let i = 0; i < total; i++) await boxes.nth(i).check();
-  await expect(page.getByText('You heard it work.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'You can put your phone down now.' })).toContainText(
+    'There is no just in case left to keep your screen on.',
+  );
   await expect.poll(async () => (await stored(page, 'rules')).ticks.length).toBe(total);
 
   await page.reload();
