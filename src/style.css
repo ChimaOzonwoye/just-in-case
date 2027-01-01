@@ -8,7 +8,6 @@
   --accent: #1d5c52;
   --on-accent: #ffffff;
   --mark: #c9842b;
-  --error: #a3271d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,7 +20,6 @@
     --accent: #8fd0c2;
     --on-accent: #0d2520;
     --mark: #f4c27a;
-    --error: #ffaaa0;
   }
 }
 
@@ -36,16 +34,36 @@ body {
   font: 1.0625rem/1.55 system-ui, sans-serif;
 }
 
-#app {
-  display: flex;
-  flex-direction: column;
+.page {
   min-height: 100vh;
   min-height: 100dvh;
-  max-width: 38rem;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
   padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
     max(1.25rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  transition: background-color 0.35s;
 }
+
+.page > * {
+  width: 100%;
+  max-width: 38rem;
+  margin-inline: auto;
+}
+
+/* Every scene is a deep color, so one set of light text works in both modes. */
+.page[data-scene] {
+  --text: #ffffff;
+  --soft: #ffffff;
+  --accent: #ffffff;
+  color: var(--text);
+  background: var(--scene);
+}
+
+[data-scene='work'] { --scene: #26486f; }
+[data-scene='study'] { --scene: #74430f; }
+[data-scene='people'] { --scene: #8a3340; }
+[data-scene='sleep'] { --scene: #2e2a63; }
+[data-scene='other'] { --scene: #1d5c52; }
 
 header {
   font-weight: 650;
@@ -53,7 +71,9 @@ header {
 
 main {
   flex: 1;
-  padding: clamp(2rem, 9vh, 5.5rem) 0 2.5rem;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.5rem, 6vh, 4rem) 0 2rem;
 }
 
 h1 {
@@ -74,37 +94,29 @@ p {
   color: var(--soft);
 }
 
-textarea {
+input {
   display: block;
   width: 100%;
-  padding: 0.9rem 1rem;
+  min-height: 3.25rem;
+  padding: 0.6rem 1rem;
   border: 1px solid var(--line);
   border-radius: 0.6rem;
   background: var(--field);
   color: inherit;
   font: inherit;
-  resize: vertical;
 }
 
-:is(textarea, button):focus-visible {
+:is(input, button):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
-}
-
-.error {
-  margin: 0.6rem 0 0;
-  color: var(--error);
-}
-
-.error:empty {
-  margin: 0;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem;
-  margin-top: 1.25rem;
+  margin-top: 1.5rem;
 }
 
 button {
@@ -124,23 +136,253 @@ button.quiet {
   color: var(--accent);
 }
 
-blockquote {
-  margin: 1.75rem 0;
-  padding-left: 1.1rem;
-  border-left: 4px solid var(--mark);
-  font-size: 1.25rem;
-  white-space: pre-wrap;
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.aside-text {
+  color: var(--soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+button.chip {
+  border-color: var(--line);
+  border-radius: 2rem;
+  background: var(--field);
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
-aside {
+button.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.chip.add {
+  border-style: dashed;
+  background: transparent;
+}
+
+.add-form {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.count {
+  margin: 1rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.1rem;
+  background: #ffffff;
+  color: #17231f;
+  box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 0.18);
+}
+
+main > .message {
   margin-bottom: 2rem;
+}
+
+.initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: #f4c27a;
+  font-weight: 650;
+}
+
+.sender {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.time {
+  align-self: flex-start;
+  color: #4b5b55;
+  font-size: 0.875rem;
+}
+
+.react {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.drawing {
+  width: 7.5rem;
+  margin-bottom: 1rem;
+  fill: none;
+  stroke: #f4c27a;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.react h1 {
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.while {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 1.125rem;
+  letter-spacing: 0;
+}
+
+.arrive {
+  animation: arrive 0.35s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-1.25rem);
+  }
+}
+
+.answers {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+.answers button {
+  min-height: 3.5rem;
+  border: 2px solid #ffffff;
+  background: transparent;
+  color: #ffffff;
+}
+
+.answers button[aria-current] {
+  background: #ffffff;
+  color: #17231f;
+}
+
+@media (hover: hover) {
+  .answers button:not([aria-current]):hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+}
+
+button.text {
+  padding-inline: 0.5rem;
+  margin-left: -0.5rem;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+p.finding {
+  color: var(--text);
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+table {
+  width: calc(100% + 0.7rem);
+  margin-inline: -0.35rem;
+  table-layout: fixed;
+  border-spacing: 0.35rem;
+}
+
+th {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  vertical-align: bottom;
+  overflow-wrap: anywhere;
+}
+
+tbody th {
+  vertical-align: middle;
+}
+
+td {
+  padding: 0;
+}
+
+button.cell {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.3rem;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+button.cell[data-answer='call'] {
+  border-color: #f4c27a;
+  background: #f4c27a;
+  color: #17231f;
+}
+
+button.cell[data-answer='wait'] {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text);
+}
+
+blockquote {
+  margin: 0.5rem 0;
+  padding-left: 1.1rem;
+  border-left: 4px solid var(--mark);
+  overflow-wrap: anywhere;
+}
+
+blockquote span {
+  display: block;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.notice {
+  margin: 0 0 2rem;
   padding: 1rem;
   border-radius: 0.6rem;
-  background: var(--field);
+  background: #ffffff;
+  color: #17231f;
 }
 
 footer {
   color: var(--soft);
   font-size: 0.9375rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrive {
+    animation: none;
+  }
+
+  .page {
+    transition: none;
+  }
 }

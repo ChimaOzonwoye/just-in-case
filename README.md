@@ -2,18 +2,20 @@
 
 https://chimaozonwoye.github.io/just-in-case/
 
-**TL;DR:** Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You decide, in your own words, what counts as an emergency, then set up your phone to match.
+**TL;DR:** Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You react to a few messages and see who you let interrupt you at work, while studying, or with the people around you.
 
-**Status:** early prototype. So far you can write your definition of an emergency, save it on your device, and change it. The rest is listed under "What is planned".
+**Status:** early prototype. So far you can react to messages, see your pattern, and change it. It does not set up your phone yet. The rest is listed under "What is planned".
 
 ## How to use
 
 1. Open the link on your phone and install it so it opens like an app.
-   - iPhone: in Safari, tap Share, then Add to Home Screen. Do this before you write anything, because answers written in Safari do not move to the installed app.
+   - iPhone: in Safari, tap Share, then Add to Home Screen. Do this before you start, because answers given in Safari do not move to the installed app.
    - Android: in your browser's menu, tap Install app or Add to Home screen.
    - If your browser has no install option, just use the link.
-2. Write what counts as an emergency for you, then tap Save my answer.
-3. To edit it later, tap Change my answer.
+2. Say what counts as an emergency for you in a few words, or skip it.
+3. Pick the people who message you and the situations you want to compare.
+4. For each message, tap Answer now, Only if they call, or It can wait.
+5. See your pattern. Tap any answer to change it.
 
 ## Why I am building this
 
@@ -25,10 +27,8 @@ That leads to one question: if a message would not pull you away from work, shou
 
 ## What is planned
 
-1. Choose who can always reach you.
-2. Compare your answer across work, studying, and time with people.
-3. Follow steps to set up your phone to match.
-4. Look back on whether anything met your own definition.
+1. Follow steps to set up your phone to match your pattern.
+2. Look back on whether anything met your own definition.
 
 ## What it will not do
 
