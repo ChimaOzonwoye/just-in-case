@@ -20,13 +20,14 @@ import {
   type Sign,
 } from './rules';
 import { Drawing, Message } from './Scene';
+import { Setup } from './Setup';
 import { load, save } from './storage';
 
 // An installed iPhone app does not share storage with Safari, so answers given
 // in the browser would be missing after installing.
 const shouldInstallFirst = 'standalone' in navigator && !navigator.standalone && navigator.maxTouchPoints > 0;
 
-const EMPTY: Rules = { people: [], claims: {}, situations: [], answers: {} };
+const EMPTY: Rules = { people: [], claims: {}, situations: [], answers: {}, ticks: [] };
 const ANSWERS: Answer[] = ['now', 'wait'];
 const BUTTON_TEXT: Record<Answer, string> = {
   now: 'Answer now',
@@ -58,7 +59,7 @@ const SIGNS: Record<Sign, { choose: string; reminder: string; tell: string }> = 
   },
 };
 
-type Step = 'loading' | 'unavailable' | 'welcome' | 'words' | 'people' | 'claims' | 'situations' | 'react' | 'pattern';
+type Step = 'loading' | 'unavailable' | 'welcome' | 'words' | 'people' | 'claims' | 'situations' | 'react' | 'pattern' | 'setup';
 
 const firstUnanswered = (rules: Rules) =>
   messages(rules).findIndex(({ person, place }) => !getAnswer(rules, person, place));
@@ -481,6 +482,9 @@ export function App() {
               </blockquote>
             )}
             <div class="actions">
+              <button type="button" onClick={() => go('setup')}>
+                Set up my phone
+              </button>
               <button type="button" class="quiet" onClick={() => go('people')}>
                 Change people or situations
               </button>
@@ -489,6 +493,10 @@ export function App() {
               </button>
             </div>
           </>
+        )}
+
+        {step === 'setup' && (
+          <Setup rules={rules} heading={heading} onChange={update} onBack={() => go('pattern')} />
         )}
       </main>
       <footer>Your answers stay on this device.</footer>
