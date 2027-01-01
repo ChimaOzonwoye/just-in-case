@@ -1,8 +1,19 @@
 # Just in Case
 
-Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You decide, in your own words, what counts as an emergency, then set up your phone to match.
+https://chimaozonwoye.github.io/just-in-case/
 
-**Status:** early prototype. So far you can write your definition of an emergency, save it on your device, and change it. Everything else below is planned.
+**TL;DR:** Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You decide, in your own words, what counts as an emergency, then set up your phone to match.
+
+**Status:** early prototype. So far you can write your definition of an emergency, save it on your device, and change it. The rest is listed under "What is planned".
+
+## How to use
+
+1. Open the link on your phone and install it so it opens like an app.
+   - iPhone: in Safari, tap Share, then Add to Home Screen. Do this before you write anything, because answers written in Safari do not move to the installed app.
+   - Android: in your browser's menu, tap Install app or Add to Home screen.
+   - If your browser has no install option, just use the link.
+2. Write what counts as an emergency for you, then tap Save my answer.
+3. To edit it later, tap Change my answer.
 
 ## Why I am building this
 
@@ -31,22 +42,6 @@ That leads to one question: if a message would not pull you away from work, shou
 - It covers phones only. Social media on a laptop is still one click away.
 - The "in case someone needs me" finding comes from students. Using the idea at work or with family and friends is untested.
 - Whether defining an emergency changes how often people check their phones is also untested.
-
-## Run it
-
-Requires Node.js 22 or newer.
-
-```bash
-npm install
-npm run dev
-```
-
-Offline use works only in the built version:
-
-```bash
-npm run build
-npm run preview
-```
 
 ## Sources
 
