@@ -234,7 +234,7 @@ export function App() {
             <div key={position} class="arrive">
               {title(
                 <>
-                  <span class="while">{capitalize(place.during)}.</span>{' '}
+                  <span class="while">{place.now}</span>{' '}
                   {capitalize(nameInSentence(current.person))} texts you.
                 </>,
               )}

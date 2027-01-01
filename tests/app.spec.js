@@ -91,6 +91,23 @@ test('asks only about a person added later', async ({ page }) => {
   await expect(heading(page, 'Your pattern')).toBeVisible();
 });
 
+test('reads well with a situation the person named', async ({ page }) => {
+  await start(page);
+  await tap(page, 'Mom');
+  await tap(page, 'Next');
+  await tap(page, 'Work');
+  await tap(page, 'Add your own');
+  await page.getByRole('textbox', { name: 'Add your own' }).fill('No phone zone');
+  await tap(page, 'Add');
+  await tap(page, 'Next');
+  await tap(page, 'Answer now');
+  await expect(heading(page, '“No phone zone” Mom texts you.')).toBeVisible();
+  await tap(page, 'It can wait');
+  await expect(page.locator('.finding')).toHaveText(
+    'A text from Mom can wait during “No phone zone”, but gets an answer right away while you are at work.',
+  );
+});
+
 test('needs two situations and stops at the limit', async ({ page }) => {
   await start(page);
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();

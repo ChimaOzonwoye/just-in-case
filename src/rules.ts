@@ -7,6 +7,7 @@ export interface Rules {
 }
 
 export interface Situation {
+  now: string;
   during: string;
   scene: 'work' | 'study' | 'people' | 'sleep' | 'other';
 }
@@ -22,13 +23,14 @@ export const nameInSentence = (person: string) =>
   ROLES.includes(person) ? `your ${person.toLowerCase()}` : person;
 
 const SITUATIONS: Record<string, Situation> = {
-  Work: { during: 'you are at work', scene: 'work' },
-  Studying: { during: 'you are studying', scene: 'study' },
+  Work: { now: 'You are at work.', during: 'while you are at work', scene: 'work' },
+  Studying: { now: 'You are studying.', during: 'while you are studying', scene: 'study' },
   'Family and friends': {
-    during: 'you are with family or friends',
+    now: 'You are with family or friends.',
+    during: 'while you are with family or friends',
     scene: 'people',
   },
-  Sleep: { during: 'you are asleep', scene: 'sleep' },
+  Sleep: { now: 'You are asleep.', during: 'while you are asleep', scene: 'sleep' },
 };
 
 export const SITUATION_NAMES = Object.keys(SITUATIONS);
@@ -36,7 +38,7 @@ export const SITUATION_NAMES = Object.keys(SITUATIONS);
 export function situation(name: string): Situation {
   return Object.hasOwn(SITUATIONS, name)
     ? SITUATIONS[name]
-    : { during: `it is time for ${name}`, scene: 'other' };
+    : { now: `“${name}”`, during: `during “${name}”`, scene: 'other' };
 }
 
 const key = (person: string, place: string) => JSON.stringify([person, place]);
@@ -79,8 +81,8 @@ export function describe(rules: Rules): string {
       widest = {
         gap,
         text:
-          `A text from ${nameInSentence(person)} ${GETS_THROUGH[low.answer]} while ${situation(low.place).during}, ` +
-          `but ${GETS_THROUGH[high.answer]} while ${situation(high.place).during}.`,
+          `A text from ${nameInSentence(person)} ${GETS_THROUGH[low.answer]} ${situation(low.place).during}, ` +
+          `but ${GETS_THROUGH[high.answer]} ${situation(high.place).during}.`,
       };
     }
   }
