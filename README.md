@@ -2,7 +2,7 @@
 
 https://chimaozonwoye.github.io/just-in-case/
 
-**TL;DR:** Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You react to a few messages and see who you let interrupt you at work, while studying, or with the people around you.
+**TL;DR:** Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You say what counts as an emergency, react to a few messages, and see whether you treat it the same way at work, while studying, and with the people around you.
 
 **Status:** early prototype. So far you can react to messages, see your pattern, and change it. It does not set up your phone yet. The rest is listed under "What is planned".
 
@@ -13,9 +13,10 @@ https://chimaozonwoye.github.io/just-in-case/
    - Android: in your browser's menu, tap Install app or Add to Home screen.
    - If your browser has no install option, just use the link.
 2. Say what counts as an emergency for you in a few words, or skip it.
-3. Pick the people who message you and the situations you want to compare.
-4. For each message, tap Answer now, Only if they call, or It can wait.
-5. See your pattern. Tap any answer to change it.
+3. Pick the people who message you, and say whether any text from them is an emergency. If only some are, choose the sign that tells you which.
+4. Pick the situations you want to compare.
+5. For each message, tap Answer now or It can wait.
+6. See what you said next to what you would do. Tap any answer to change it.
 
 ## Why I am building this
 
