@@ -1,58 +1,50 @@
-export type Via = 'any' | 'call' | 'twice';
-export type Why = 'urgent' | 'waited' | 'nothing' | 'needed';
+export type Why = 'person' | 'habit' | 'needed';
 export type Phone = 'iphone' | 'pixel' | 'galaxy';
-
-export interface Person {
-  name: string;
-  via: Via;
-}
-
-export interface Check {
-  at: number;
-  why: Why;
-}
 
 export interface Session {
   activity: string;
+  person: string;
   start: number;
-  checks: Check[];
-  // Missing when the person forgot to finish, so the length is not known.
+  trips: Why[];
+  // Whether the person they stayed reachable for needed them.
+  needed: boolean;
+  // Missing when they forgot to finish, so the length is not known.
   end?: number;
-  // Something urgent arrived, whether or not it was seen in time.
-  urgent: boolean;
 }
 
 export interface Active {
   activity: string;
+  person: string;
   start: number;
-  checks: Check[];
+  trips: Why[];
   leftAt?: number;
 }
 
 export interface State {
+  version: 2;
   welcomed: boolean;
   activity: string;
-  people: Person[];
-  words: string;
+  // Empty when they chose no one, and missing until they choose.
+  person?: string;
   phone?: Phone;
-  // The people and phone that were last tested. Setup counts as done only
-  // while it still matches the current choices.
+  // The phone and person last tested, so a change asks for setup again.
   tested?: string;
   active?: Active;
   sessions: Session[];
 }
 
 export const ACTIVITIES = ['Studying', 'Work', 'Family and friends'];
-export const MAX_PEOPLE = 5;
+export const PEOPLE = ['Mom', 'Dad', 'Partner'];
 
 const KEY = 'just-in-case';
-const EMPTY: State = { welcomed: false, activity: ACTIVITIES[0], people: [], words: '', sessions: [] };
+const EMPTY: State = { version: 2, welcomed: false, activity: ACTIVITIES[0], sessions: [] };
 
 // localStorage rather than IndexedDB because a phone can close the page the
 // moment it locks. Only a write that finishes immediately is sure to be kept.
 export function load(): State {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    return saved?.version === EMPTY.version ? { ...EMPTY, ...saved } : EMPTY;
   } catch {
     return EMPTY;
   }
@@ -74,63 +66,52 @@ export function clear(): State {
   return EMPTY;
 }
 
-export const setupKey = (state: State) => JSON.stringify([state.phone, state.people]);
-export const isSetUp = (state: State) => state.people.length > 0 && state.tested === setupKey(state);
-
-const MINUTE = 60_000;
+export const setupKey = (phone: Phone, person: string) => JSON.stringify([phone, person]);
+export const isSetUp = ({ phone, person, tested }: State) => !!phone && !!person && tested === setupKey(phone, person);
 
 export function length(ms: number): string {
-  const minutes = Math.floor(ms / MINUTE);
+  const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return 'less than a minute';
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const part = (count: number, unit: string) => (count ? `${count} ${unit}${count === 1 ? '' : 's'}` : '');
-  return [part(hours, 'hour'), part(rest, 'minute')].filter(Boolean).join(' ');
+  const part = (number: number, unit: string) => (number ? `${number} ${unit}${number === 1 ? '' : 's'}` : '');
+  return [part(Math.floor(minutes / 60), 'hour'), part(minutes % 60, 'minute')].filter(Boolean).join(' ');
 }
 
-export const count = (number: number, one: string) =>
-  `${number} ${one}${number === 1 ? '' : 's'}`;
 export const times = (number: number) => (number === 1 ? 'once' : number === 2 ? 'twice' : `${number} times`);
-export const list = (names: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
-export const clock = (time: number) =>
-  new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+// Presets read as relationships, and names people type stay as typed.
+export const inSentence = (person: string) =>
+  person === 'Partner' ? 'your partner' : person || 'anyone';
+export const startSentence = (person: string) => (person === 'Partner' ? 'Your partner' : person || 'Someone');
+
+const DURING: Record<string, string> = {
+  Studying: 'while studying',
+  Work: 'at work',
+  'Family and friends': 'with family and friends',
+};
 
 export interface Row {
   activity: string;
   sessions: number;
-  ms: number;
-  checks: number;
+  wentBack: number;
 }
 
-// Checks are compared by the hour, because a long work day would otherwise look
-// worse than a short study session. Sessions of unknown length are left out.
 export function byActivity(sessions: Session[]): Row[] {
   const rows = new Map<string, Row>();
-  for (const { activity, start, end, checks } of sessions) {
-    if (end === undefined) continue;
-    const row = rows.get(activity) ?? { activity, sessions: 0, ms: 0, checks: 0 };
+  for (const { activity, trips } of sessions) {
+    const row = rows.get(activity) ?? { activity, sessions: 0, wentBack: 0 };
     row.sessions++;
-    row.ms += end - start;
-    row.checks += checks.length;
+    if (trips.includes('habit')) row.wentBack++;
     rows.set(activity, row);
   }
-  return [...rows.values()].sort((a, b) => b.ms - a.ms);
+  return [...rows.values()].sort((a, b) => b.wentBack / b.sessions - a.wentBack / a.sessions);
 }
 
-export const perHour = (row: Row) => (row.checks / row.ms) * 60 * MINUTE;
-
-const during = (activity: string) =>
-  ({ Studying: 'while studying', Work: 'at work', 'Family and friends': 'with family and friends' })[activity] ??
-  `during “${activity}”`;
-
-// An hour each is enough to show a difference, and too little to call a habit,
-// so the sentence only describes what was recorded.
+// Three sessions each is enough to describe and too few to call a pattern, so
+// the sentence gives the counts and draws no conclusion.
 export function comparison(rows: Row[]): string | undefined {
-  const ready = rows.filter((row) => row.ms >= 60 * MINUTE).sort((a, b) => perHour(b) - perHour(a));
+  const ready = rows.filter((row) => row.sessions >= 3);
   if (ready.length < 2) return;
-  const [most, least] = [ready[0], ready[ready.length - 1]];
-  const [high, low] = [perHour(most), perHour(least)].map((rate) => Math.round(rate * 10) / 10);
-  if (high === low) return `So far you check about as often ${during(most.activity)} as ${during(least.activity)}.`;
-  const rate = (value: number) => (value === 1 ? 'once' : `${value} times`);
-  return `So far you check about ${rate(high)} an hour ${during(most.activity)}, and ${low ? rate(low) : 'not at all'} ${during(least.activity)}.`;
+  const say = ({ activity, sessions, wentBack }: Row) =>
+    `${wentBack} of ${sessions} times ${DURING[activity] ?? `during “${activity}”`}`;
+  return `You went back just to check ${say(ready[0])}, and ${say(ready[ready.length - 1])}.`;
 }

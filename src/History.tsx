@@ -1,25 +1,28 @@
-import { Title } from './Title';
 import { useState } from 'preact/hooks';
 import type { Screen } from './App';
-import { checksLine, WHY } from './Session';
-import { byActivity, clock, comparison, count, length, perHour, type Why } from './state';
+import { tripsLine } from './Session';
+import { Title } from './Title';
+import { byActivity, comparison, length, startSentence } from './state';
 
 const day = (time: number) =>
-  new Date(time).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  new Date(time).toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 export function History({ state, update, onDelete }: Screen & { onDelete: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const { sessions } = state;
-  const checks = sessions.flatMap((session) => session.checks);
-  const urgent = sessions.filter((session) => session.urgent).length;
-  const rows = byActivity(sessions);
-  const compared = comparison(rows);
+  const needed = sessions.filter((session) => session.needed).length;
+  const names = new Set(sessions.map((session) => session.person));
+  const who = names.size === 1 ? startSentence([...names][0]) : 'Someone';
+  const compared = comparison(byActivity(sessions));
 
   function download() {
-    const { people, words, sessions } = state;
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify({ people, words, sessions }, null, 2)], { type: 'application/json' }),
-    );
+    const url = URL.createObjectURL(new Blob([JSON.stringify(sessions, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'just-in-case.json';
@@ -27,95 +30,60 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  if (!sessions.length) {
+    return (
+      <>
+        <Title>How often can it wait?</Title>
+        <p class="lead">Put your phone away once, and your answer starts here.</p>
+        <a class="main" href="#">
+          Put my phone away
+        </a>
+      </>
+    );
+  }
+
   return (
     <>
-      {sessions.length === 0 ? (
-        <>
-          <Title>Nothing here yet</Title>
-          <p class="lead">
-            Each time you put your phone down, this page keeps count of how often you checked it and whether anything
-            was urgent.
-          </p>
-          <a class="main" href="#">
-            Put my phone down
-          </a>
-        </>
-      ) : (
-        <>
-          <Title>
-            {count(sessions.length, 'session')}. {urgent === 0 ? 'Nothing urgent.' : `${urgent} had something urgent.`}
-          </Title>
-          {compared && <p class="lead">{compared}</p>}
+      <Title>
+        {who} needed you {needed} of {sessions.length} {sessions.length === 1 ? 'time' : 'times'}.
+      </Title>
+      <div class="dots" aria-hidden="true">
+        {sessions.slice(-60).map((session) => (
+          <i key={session.start} data-needed={session.needed} />
+        ))}
+      </div>
+      {compared && <p class="lead">{compared}</p>}
 
-          <section class="card">
-            <h2>{checks.length ? `Why you checked, ${checks.length} in all` : 'You have not checked once'}</h2>
-            {checks.length > 0 && (
-              <ul class="bars">
-                {(Object.keys(WHY) as Why[]).map((why) => {
-                  const number = checks.filter((check) => check.why === why).length;
-                  return (
-                    <li key={why}>
-                      <span>{WHY[why].label}</span>
-                      <span>{number}</span>
-                      <i>
-                        <b data-why={why} style={{ width: `${(number / checks.length) * 100}%` }} />
-                      </i>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          {rows.length > 0 && (
-            <section class="card">
-              <h2>By activity</h2>
-              <ul class="rows">
-                {rows.map((row) => (
-                  <li key={row.activity}>
-                    <strong>{row.activity}</strong>
-                    <span>
-                      {length(row.ms)}, {count(row.checks, 'check')}
-                      {row.ms >= 3_600_000 && `, ${Math.round(perHour(row) * 10) / 10} an hour`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {!compared && <p class="fine">Spend an hour on two activities to see how they compare.</p>}
-            </section>
-          )}
-
-          <section class="card">
-            <h2>Sessions</h2>
-            <ul class="rows">
-              {[...sessions].reverse().map((session) => (
-                <li key={session.start}>
-                  <strong>
-                    {session.activity}
-                    {session.end !== undefined && `, ${length(session.end - session.start)}`}
-                  </strong>
-                  <span>
-                    {day(session.start)}, {clock(session.start)}. {checksLine(session)}
-                    {session.urgent && ' Something urgent came in.'}
-                  </span>
-                  <button
-                    type="button"
-                    class="text"
-                    aria-label={`Remove ${session.activity}, ${day(session.start)}, ${clock(session.start)}`}
-                    onClick={() => update({ sessions: sessions.filter((other) => other !== session) })}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
-      )}
+      <section class="card">
+        <h2>Your sessions</h2>
+        <ul class="rows">
+          {[...sessions].reverse().map((session) => (
+            <li key={session.start}>
+              <strong>
+                {session.activity}
+                {session.end !== undefined && `, ${length(session.end - session.start)}`}
+              </strong>
+              <span>
+                {session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'} {tripsLine(session)}
+              </span>
+              <span class="meta">
+                {day(session.start)}
+                <button
+                  type="button"
+                  class="text"
+                  aria-label={`Remove ${session.activity}, ${day(session.start)}`}
+                  onClick={() => update({ sessions: sessions.filter((other) => other !== session) })}
+                >
+                  Remove
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section class="data">
-        <h2>Your data</h2>
-        <p>Everything is kept in this browser. Clearing its data, or deleting here, removes it for good.</p>
+        <p>Your history lives only in this browser. Delete it and it’s gone for good.</p>
         {deleting ? (
           <div class="pair" role="group" aria-label="Delete everything?">
             <button type="button" class="outline" ref={(button) => button?.focus()} onClick={() => setDeleting(false)}>

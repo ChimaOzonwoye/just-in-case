@@ -54,8 +54,7 @@ header {
 }
 
 header > div,
-main,
-footer {
+main {
   width: 100%;
   max-width: 36rem;
   margin-inline: auto;
@@ -103,6 +102,19 @@ header > div {
 
 @media (hover: hover) and (pointer: fine) {
   .desktop {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgb(255 255 255 / 0.18);
+  }
+
+  .desktop img {
+    border-radius: 0.75rem;
+  }
+
+  .desktop strong {
     display: block;
   }
 }
@@ -112,7 +124,7 @@ nav {
   inset: auto 0 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
   background: #0c2925;
 }
@@ -149,15 +161,8 @@ main > :is(.welcome, .running, .ask, .result) {
   gap: 1.25rem;
 }
 
-footer {
-  padding-block: 0.5rem 1.25rem;
-  color: var(--soft);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.page:has(nav) footer {
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+.page:has(nav) main {
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
 }
 
 h1,
@@ -208,7 +213,7 @@ p {
   text-align: center;
 }
 
-:is(a, button, input, summary):focus-visible {
+:is(a, button, input):focus-visible {
   outline: 3px solid var(--mark);
   outline-offset: 3px;
 }
@@ -276,6 +281,12 @@ a.main {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
+}
+
+button:disabled {
+  background: var(--card);
+  color: var(--text);
+  cursor: default;
 }
 
 button:active,
@@ -368,10 +379,6 @@ small {
   margin-top: auto;
 }
 
-.welcome > .fine {
-  text-align: center;
-}
-
 .activities {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -405,17 +412,6 @@ small {
   padding: 1.1rem;
   border-radius: 1.25rem;
   background: var(--card);
-}
-
-.card.link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-decoration: none;
-}
-
-.card.link strong {
-  display: block;
 }
 
 .add {
@@ -466,33 +462,17 @@ input {
   line-height: 1.2;
 }
 
-.choices button[aria-pressed='true'] {
+:is(.choices, .chips) button[aria-pressed='true'] {
   border-color: var(--mark);
   background: var(--mark);
   color: var(--ink);
 }
 
-.person {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-}
-
-.person .choices {
-  grid-column: 1 / -1;
-}
-
-.words {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 1rem;
-}
-
-.words p,
 .data p {
   color: var(--soft);
 }
 
-.running {
+.running > :not(.how) {
   text-align: center;
 }
 
@@ -540,10 +520,6 @@ input {
 
 .tip {
   color: var(--soft);
-}
-
-.noted {
-  min-height: 2.75rem;
 }
 
 .ask,
@@ -600,37 +576,11 @@ input {
   gap: 0.5rem;
 }
 
-.bars,
 .rows {
   display: grid;
   gap: 1rem;
   padding: 0;
   list-style: none;
-}
-
-.bars li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.35rem;
-}
-
-.bars i {
-  grid-column: 1 / -1;
-  height: 0.6rem;
-  border-radius: 1rem;
-  background: rgb(0 0 0 / 0.25);
-  overflow: hidden;
-}
-
-.bars b {
-  display: block;
-  height: 100%;
-  border-radius: 1rem;
-  background: var(--soft);
-}
-
-.bars b[data-why='nothing'] {
-  background: var(--mark);
 }
 
 .rows li {
@@ -644,6 +594,38 @@ input {
 
 .rows span {
   color: var(--soft);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.75rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.dots i {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--soft);
+  border-radius: 50%;
+}
+
+.dots i[data-needed='true'] {
+  border-color: var(--mark);
+  background: var(--mark);
 }
 
 .rows button {
@@ -665,12 +647,6 @@ input {
   font-weight: 600;
 }
 
-summary {
-  padding: 0.75rem 0;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .notice {
   padding: 1rem;
   border-left: 4px solid var(--mark);
@@ -679,8 +655,7 @@ summary {
 
 @media (min-width: 44rem) {
   header > div,
-  main,
-  footer {
+  main {
     max-width: 42rem;
   }
 
@@ -697,8 +672,12 @@ summary {
     font-size: 1rem;
   }
 
-  .page:has(nav) footer {
-    padding-bottom: 1.25rem;
+  .page:has(nav) main {
+    padding-bottom: 1.5rem;
+  }
+
+  main > :is(.welcome, .ask, .result) {
+    flex: none;
   }
 
   .activities {
