@@ -1,3 +1,5 @@
+import type { Phone } from './phoneSteps';
+
 export type Answer = 'now' | 'wait';
 
 // What someone says about a person's texts: all of them are urgent, none are,
@@ -10,6 +12,8 @@ export interface Rules {
   claims: Record<string, Claim>;
   situations: string[];
   answers: Record<string, Answer>;
+  ticks: string[];
+  phone?: Phone;
 }
 
 export interface Situation {
@@ -66,9 +70,14 @@ export function messages(rules: Rules) {
 
 // The first release had no claims, and had "only if they call" as an answer.
 // That is now a sign, so the text itself is one that could wait.
-export function upgrade(saved: Omit<Rules, 'claims'> & Partial<Rules>): Rules {
+export function upgrade(saved: Omit<Rules, 'claims' | 'ticks'> & Partial<Rules>): Rules {
   const answers = Object.entries(saved.answers).map(([id, answer]) => [id, answer === 'now' ? 'now' : 'wait']);
-  return { ...saved, claims: saved.claims ?? {}, answers: Object.fromEntries(answers) };
+  return {
+    ...saved,
+    claims: saved.claims ?? {},
+    ticks: saved.ticks ?? [],
+    answers: Object.fromEntries(answers),
+  };
 }
 
 export const isSign = (claim?: Claim): claim is Sign => claim === 'call' || claim === 'twice' || claim === 'word';

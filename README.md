@@ -4,7 +4,7 @@ https://chimaozonwoye.github.io/just-in-case/
 
 **TL;DR:** Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. You say what counts as an emergency, react to a few messages, and see whether you treat it the same way at work, while studying, and with the people around you.
 
-**Status:** early prototype. So far you can react to messages, see your pattern, and change it. It does not set up your phone yet. The rest is listed under "What is planned".
+**Status:** early prototype. So far you can react to messages, see your pattern, and change it. It then gives you steps to match your phone's own settings to your answers. The rest is listed under "What is planned".
 
 ## How to use
 
@@ -17,6 +17,7 @@ https://chimaozonwoye.github.io/just-in-case/
 4. Pick the situations you want to compare.
 5. For each message, tap Answer now or It can wait.
 6. See what you said next to what you would do. Tap any answer to change it.
+7. Tap Set up my phone and follow the steps for iPhone, Google Pixel, or Samsung Galaxy.
 
 ## Why I am building this
 
@@ -28,8 +29,7 @@ That leads to one question: if a message would not pull you away from work, shou
 
 ## What is planned
 
-1. Follow steps to set up your phone to match your pattern.
-2. Look back on whether anything met your own definition.
+- Look back on whether anything met your own definition.
 
 ## What it will not do
 
@@ -40,6 +40,8 @@ That leads to one question: if a message would not pull you away from work, shou
 ## Limits
 
 - It guides you, but it cannot enforce your rules.
+- Your phone does the filtering, and some answers have no exact setting. The app says so when that happens.
+- Phone menus change. The setup steps show the date they were last checked.
 - It covers phones only. Social media on a laptop is still one click away.
 - The "in case someone needs me" finding comes from students. Using the idea at work or with family and friends is untested.
 - Whether defining an emergency changes how often people check their phones is also untested.

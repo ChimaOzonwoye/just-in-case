@@ -148,6 +148,80 @@ test('needs two situations and stops at the limit', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
+const stored = (page, key) =>
+  page.evaluate(
+    (name) =>
+      new Promise((resolve) => {
+        const request = indexedDB.open('just-in-case', 1);
+        request.onsuccess = () => {
+          const read = request.result.transaction('records').objectStore('records').get(name);
+          read.onsuccess = () => resolve(read.result);
+        };
+      }),
+    key,
+  );
+
+async function openSetup(page, claims, choices, phone) {
+  await start(page);
+  await pick(page, { claims });
+  for (const choice of choices) await tap(page, choice);
+  await tap(page, 'Set up my phone');
+  await expect(heading(page, 'Set up your phone')).toBeFocused();
+  await tap(page, phone);
+}
+
+test('turns each sign into an iPhone step', async ({ page }) => {
+  await openSetup(
+    page,
+    ['Only some', 'They call', 'Only some', 'They call twice in a row'],
+    ['It can wait', 'It can wait', 'Answer now', 'It can wait'],
+    'iPhone',
+  );
+  const steps = page.getByRole('listitem');
+  await expect(page.locator('.allowed')).toContainText('Mom can call.');
+  await expect(steps.filter({ hasText: 'leave the list empty' })).toHaveCount(1);
+  await expect(steps.filter({ hasText: 'pick Mom, tap Edit, then Ringtone, and turn on Emergency Bypass' })).toHaveCount(1);
+  await expect(steps.filter({ hasText: 'Turn on Allow Repeated Calls' })).toContainText('not only your friend');
+  await expect(steps.last()).toContainText('ask Mom to call you');
+
+  await tap(page, 'Studying');
+  await expect(steps.filter({ hasText: 'Allow Notifications From, and add Mom.' })).toHaveCount(1);
+  await expect(steps.filter({ hasText: 'Emergency Bypass' })).toHaveCount(0);
+  await expect(steps.last()).toContainText('ask Mom to text you');
+});
+
+test('says when a phone cannot match an answer', async ({ page }) => {
+  await openSetup(
+    page,
+    ['Only some', 'They use a word we agree on', 'No'],
+    ['It can wait', 'It can wait', 'It can wait', 'It can wait'],
+    'Google Pixel',
+  );
+  await expect(page.locator('.allowed')).toContainText('no setting here for an agreed word');
+  await expect(page.locator('.allowed')).toContainText('Everyone waits.');
+  await expect(page.getByText('Test it:')).toHaveCount(0);
+
+  for (const box of await page.getByRole('checkbox').all()) await box.check();
+  await expect(page.getByText('You chose to let everything wait')).toBeVisible();
+  await expect(page.getByText('You heard it work')).toHaveCount(0);
+});
+
+test('remembers the phone and the finished steps', async ({ page }) => {
+  await openSetup(page, ['Yes, any text', 'No'], ['Answer now', 'It can wait', 'Answer now', 'It can wait'], 'Samsung Galaxy');
+  const boxes = page.getByRole('checkbox');
+  const total = await boxes.count();
+  for (let i = 0; i < total; i++) await boxes.nth(i).check();
+  await expect(page.getByRole('status').filter({ hasText: 'You can put your phone down now.' })).toContainText(
+    'There is no just in case left to keep your screen on.',
+  );
+  await expect.poll(async () => (await stored(page, 'rules')).ticks.length).toBe(total);
+
+  await page.reload();
+  await tap(page, 'Set up my phone');
+  await expect(page.getByRole('button', { name: 'Samsung Galaxy' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(`${total} of ${total} done`)).toBeVisible();
+});
+
 async function storeEarlierData(page, records) {
   await page.goto('./manifest.webmanifest');
   await page.evaluate(
@@ -263,6 +337,11 @@ for (const colorScheme of ['light', 'dark']) {
       }
       await expect(heading(page, 'Your pattern')).toBeVisible();
       await check('pattern');
+      await tap(page, 'Set up my phone');
+      for (const phone of ['iPhone', 'Google Pixel', 'Samsung Galaxy']) {
+        await tap(page, phone);
+        await check(phone);
+      }
     });
   }
 }
@@ -270,6 +349,12 @@ for (const colorScheme of ['light', 'dark']) {
 test.describe('iPhone browser', () => {
   const { defaultBrowserType, ...iPhone } = devices['iPhone 13'];
   test.use(iPhone);
+
+  test('picks iPhone in the setup steps', async ({ page }) => {
+    await finish(page);
+    await tap(page, 'Set up my phone');
+    await expect(page.getByRole('button', { name: 'iPhone', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
 
   for (const [standalone, shown] of [[false, 1], [true, 0]]) {
     test(`install note is ${shown ? 'shown in the browser' : 'hidden once installed'}`, async ({ page }) => {
