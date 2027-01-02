@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.chimaozonwoye.justincase"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     signingConfigs {
@@ -53,7 +53,8 @@ abstract class CopyWeb : DefaultTask() {
         val target = output.get().asFile
         target.deleteRecursively()
         site.get().asFile.copyRecursively(target.resolve("web"))
-        target.resolve("web/sw.js").delete()
+        // These only make sense on the website.
+        listOf("sw.js", "just-in-case.apk", "get-android.svg", "open-on-phone.svg").forEach { target.resolve("web/$it").delete() }
     }
 }
 
