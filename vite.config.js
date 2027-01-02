@@ -12,7 +12,8 @@ function offlineWorker() {
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        const publicFiles = readdirSync('public');
+        // The Android app is a large download that is no use offline.
+        const publicFiles = readdirSync('public').filter((file) => !file.endsWith('.apk'));
         const files = ['./', ...Object.keys(bundle).filter((f) => f !== 'index.html'), ...publicFiles];
 
         const hash = createHash('sha256');

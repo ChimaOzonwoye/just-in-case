@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Logo } from './art';
 import { History } from './History';
+import { GetAndroid } from './GetAndroid';
+import { AndroidSetup } from './AndroidSetup';
+import { bridge, readStatus } from './phone';
 import { animate, type Move } from './motion';
 import { Result, Running, wasAway } from './Session';
 import { Setup } from './Setup';
@@ -20,6 +23,15 @@ const TABS = [
 const SCENES = ['study', 'work', 'people'];
 const sceneOf = (activity: string) => SCENES[ACTIVITIES.indexOf(activity)] ?? 'other';
 
+// The scene colors from the styles, for the top bar and for below the tabs.
+const pair = (top: string, tabs: string): [string, string][] => [[top, top], [top, tabs]];
+const BARS: Record<string, [string, string][]> = {
+  study: pair('#0f3a33', '#08201c'),
+  work: pair('#1a3159', '#0e1b31'),
+  people: pair('#5f2232', '#34131c'),
+  other: pair('#3d2656', '#22152f'),
+};
+
 // Views live in the address, so the phone's own back button moves between them
 // instead of closing the app.
 const currentView = () => location.hash.slice(1);
@@ -36,9 +48,10 @@ interface Shown {
 function screenOf({ state, view, finished }: Shown) {
   if (state.active) return 'running';
   if (finished) return 'result';
+  if (!bridge && view === 'android') return 'android';
   if (!state.welcomed || view === 'how') return 'welcome';
   if (view === 'history') return 'history';
-  return view === 'setup' && state.person ? 'setup' : 'start';
+  return view === 'setup' && state.people?.length ? 'setup' : 'start';
 }
 
 export function App() {
@@ -80,6 +93,11 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', watch);
   }, []);
 
+  // The phone must never stay silenced by a session the page no longer has.
+  useEffect(() => {
+    if (bridge && !now.current.state.active && readStatus().active) bridge.stop();
+  }, []);
+
   useEffect(() => {
     // Some browsers slide the page themselves on a back swipe.
     let moved = false;
@@ -90,7 +108,7 @@ export function App() {
       const from = screenOf(now.current);
       const view = currentView();
       const to = screenOf({ ...now.current, view });
-      const deeper = (screen: string) => screen === 'setup' || screen === 'welcome';
+      const deeper = (screen: string) => ['setup', 'welcome', 'android'].includes(screen);
       go({ view }, moved || from === to ? undefined : deeper(to) ? 'forward' : deeper(from) ? 'back' : 'fade');
       moved = false;
     };
@@ -120,8 +138,14 @@ export function App() {
   }
 
   function leave() {
-    const { activity, person = '' } = now.current.state;
-    update({ active: { activity, person, start: Date.now(), trips: [] } }, home(), 'forward');
+    const { activity, people = [] } = now.current.state;
+    bridge?.start(JSON.stringify(people), activity);
+    update({ active: { activity, people, start: Date.now(), trips: [] } }, home(), 'forward');
+  }
+
+  function forget() {
+    bridge?.forget();
+    go({ state: clear(), ...home() }, 'back');
   }
 
   let body;
@@ -131,13 +155,14 @@ export function App() {
         state={state}
         asking={shown.asking}
         onTrip={(active) => update({ active }, { asking: false }, 'back')}
-        onFinished={(session) =>
+        onFinished={(session) => {
+          bridge?.stop();
           update(
             { active: undefined, sessions: [...now.current.state.sessions, session] },
             { finished: session, asking: false },
             'forward',
-          )
-        }
+          );
+        }}
       />
     );
   else if (on === 'result')
@@ -152,16 +177,17 @@ export function App() {
         }}
       />
     );
+  else if (on === 'android') body = <GetAndroid />;
   else if (welcome) body = <Welcome onDone={() => update({ welcomed: true }, home(), 'forward')} />;
   else if (on === 'history')
-    body = <History {...screen} onDelete={() => go({ state: clear(), ...home() }, 'back')} />;
-  else if (on === 'setup') body = <Setup {...screen} onLeave={leave} />;
+    body = <History {...screen} onDelete={forget} />;
+  else if (on === 'setup') body = bridge ? <AndroidSetup {...screen} onLeave={leave} /> : <Setup {...screen} onLeave={leave} />;
   else
     body = (
       <Start
         {...screen}
         onLeave={() => {
-          if (state.person && !isSetUp(state)) location.hash = 'setup';
+          if (state.people?.length && !isSetUp(state)) location.hash = 'setup';
           else leave();
         }}
       />
@@ -170,6 +196,10 @@ export function App() {
   const scene = inSession || on === 'start' || on === 'setup'
     ? sceneOf(finished?.activity ?? state.active?.activity ?? state.activity)
     : 'study';
+
+  // Behind the phone's own bars, the app draws the same colors as the page.
+  const nav = !inSession && !welcome;
+  useEffect(() => bridge?.tint(...BARS[scene][nav ? 1 : 0]), [scene, nav]);
 
   return (
     <div class="page" data-scene={scene}>
@@ -205,13 +235,22 @@ export function App() {
           </p>
         )}
         {body}
-        {!inSession && (
+        {!inSession && !bridge && on !== 'android' && (
           <aside class="desktop">
-            <img src="./open-on-phone.svg" alt="" width="112" height="112" />
-            <p>
-              <strong>Take it with you</strong>
-              Point your phone’s camera here to open Just in Case on it.
-            </p>
+            <div class="scan">
+              <img src="./open-on-phone.svg" alt="" width="112" height="112" />
+              <p>
+                <strong>Any phone</strong>
+                Point your camera here to open Just in Case on it.
+              </p>
+            </div>
+            <div class="scan">
+              <img src="./get-android.svg" alt="" width="112" height="112" />
+              <p>
+                <strong>Android app</strong>
+                Scan to install it, or <a href="#android">download it here</a>.
+              </p>
+            </div>
           </aside>
         )}
       </main>

@@ -108,25 +108,32 @@ header > div {
   stroke: none;
 }
 
-.desktop {
+.desktop,
+.scan {
   display: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .desktop {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 1.25rem;
     margin-top: 1.5rem;
     padding-top: 1.5rem;
     border-top: 1px solid rgb(255 255 255 / 0.18);
   }
 
-  .desktop img {
+  .scan {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .scan img {
     border-radius: 0.75rem;
   }
 
-  .desktop strong {
+  .scan strong {
     display: block;
   }
 }
@@ -733,7 +740,7 @@ em {
   position: absolute;
   inset: 0;
   border: 2px solid var(--mark);
-  border-radius: 50%;
+  border-radius: 3em;
   animation: pulse 1.6s 0.4s 3 ease-out backwards;
   opacity: 0;
 }
@@ -779,13 +786,24 @@ em {
   text-align: left;
 }
 
-.row > span:not(.avatar) {
+.row > span:last-of-type {
   flex: 1;
   display: grid;
   line-height: 1.3;
 }
 
+.row > span:last-of-type {
+  min-width: 0;
+}
+
+.row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .row small {
+  white-space: nowrap;
   margin: 0;
   font-size: 0.875rem;
   font-weight: 400;
@@ -864,18 +882,109 @@ html:has(dialog[open]) {
 }
 
 .list button > .icon {
-  visibility: hidden;
   margin-left: auto;
-  color: var(--mark);
+  padding: 0.15rem;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  stroke: transparent;
+  stroke-width: 3;
 }
 
 .list button[aria-pressed='true'] > .icon {
-  visibility: visible;
+  border-color: var(--mark);
+  background: var(--mark);
+  stroke: var(--ink);
+}
+
+.avatars {
+  display: flex;
+}
+
+.avatars .avatar + .avatar {
+  margin-left: -0.5em;
+  box-shadow: 0 0 0 2px var(--scene);
+}
+
+/* Smaller in a group, so three still fit on the phone and beside the names. */
+.avatars .avatar:not(:only-child) {
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 0.875rem;
+}
+
+.caller .avatar:not(:only-child) {
+  width: 2.7em;
+  height: 2.7em;
+  font-size: 1em;
 }
 
 .list .avatar:has(.icon) {
   background: var(--card);
   color: var(--text);
+}
+
+.offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1.25rem;
+  background: var(--card);
+  text-decoration: none;
+}
+
+.offer span {
+  display: grid;
+  color: var(--soft);
+}
+
+.offer strong {
+  color: var(--text);
+}
+
+.offer em {
+  flex: none;
+  color: var(--mark);
+  font-weight: 650;
+}
+
+.allow {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.allow li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.25rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1.25rem;
+  background: var(--card);
+}
+
+.allow li > span:first-child {
+  display: grid;
+  color: var(--soft);
+}
+
+.allow strong {
+  color: var(--text);
+}
+
+.allow button {
+  flex: none;
+  border-color: transparent;
+  background: var(--mark);
+  color: var(--ink);
+}
+
+.allow .done {
+  color: var(--mark);
 }
 
 .rows li {

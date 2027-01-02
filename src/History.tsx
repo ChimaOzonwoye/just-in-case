@@ -2,8 +2,9 @@ import { useState } from 'preact/hooks';
 import type { Screen } from './App';
 import { Dots, Icon } from './art';
 import { tripsLine } from './Session';
+import { bridge } from './phone';
 import { Title } from './Title';
-import { byActivity, comparison, length, startSentence, type Session } from './state';
+import { byActivity, comparison, length, whoNeeded, type Session } from './state';
 
 const day = (time: number) =>
   new Date(time).toLocaleString(undefined, {
@@ -19,11 +20,12 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
   const [removed, setRemoved] = useState<Session>();
   const { sessions } = state;
   const needed = sessions.filter((session) => session.needed).length;
-  const names = new Set(sessions.map((session) => session.person));
-  const who = names.size === 1 ? startSentence([...names][0]) : 'Someone';
+  const groups = new Set(sessions.map((session) => JSON.stringify(session.people)));
+  const who = groups.size === 1 ? whoNeeded(sessions[0].people) : 'Someone';
   const compared = comparison(byActivity(sessions));
 
   function download() {
+    if (bridge) return bridge.save(JSON.stringify(sessions, null, 2));
     const url = URL.createObjectURL(new Blob([JSON.stringify(sessions, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -84,7 +86,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
                   {session.end !== undefined && `, ${length(session.end - session.start)}`}
                 </strong>
                 <span>
-                  {session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}{' '}
+                  {session.needed ? `${whoNeeded(session.people)} needed you.` : 'It could wait.'}{' '}
                   {session.trips.length > 0 && tripsLine(session)}
                 </span>
                 <small>{day(session.start)}</small>
@@ -106,7 +108,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
       </section>
 
       <section class="data">
-        <p>Your history lives only in this browser. Delete it and it’s gone for good.</p>
+        <p>Your history lives only {bridge ? 'on this phone' : 'in this browser'}. Delete it and it’s gone for good.</p>
         {deleting ? (
           <div class="pair" role="group" aria-label="Delete everything?">
             <button type="button" class="outline" ref={(button) => button?.focus()} onClick={() => setDeleting(false)}>

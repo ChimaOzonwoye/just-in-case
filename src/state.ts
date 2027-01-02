@@ -1,33 +1,38 @@
+import { bridge } from './phone';
+
 export type Why = 'person' | 'habit' | 'needed';
 export type Phone = 'iphone' | 'pixel' | 'galaxy';
 
 export interface Session {
   activity: string;
-  person: string;
+  people: string[];
   start: number;
   trips: Why[];
-  // Whether the person they stayed reachable for needed them.
+  // Whether anyone they stayed reachable for needed them.
   needed: boolean;
   // Missing when they forgot to finish, so the length is not known.
   end?: number;
+  // Counted by the Android app only.
+  silenced?: number;
+  unlocks?: number;
 }
 
 export interface Active {
   activity: string;
-  person: string;
+  people: string[];
   start: number;
   trips: Why[];
   leftAt?: number;
 }
 
 export interface State {
-  version: 2;
+  version: 3;
   welcomed: boolean;
   activity: string;
   // Empty when they chose no one, and missing until they choose.
-  person?: string;
+  people?: string[];
   phone?: Phone;
-  // The phone and person last tested, so a change asks for setup again.
+  // The phone and people last tested, for calls and messages, so a change asks for setup again.
   tested?: string;
   active?: Active;
   sessions: Session[];
@@ -37,13 +42,26 @@ export const ACTIVITIES = ['Studying', 'Work', 'Family and friends'];
 export const PEOPLE = ['Mom', 'Dad', 'Partner'];
 
 const KEY = 'just-in-case';
-const EMPTY: State = { version: 2, welcomed: false, activity: ACTIVITIES[0], sessions: [] };
+const EMPTY: State = { version: 3, welcomed: false, activity: ACTIVITIES[0], sessions: [] };
+
+// Version 2 allowed one person, and an empty name meant no one.
+function upgrade(saved: any): State {
+  const many = ({ person, ...rest }: any) => (person === undefined ? rest : { ...rest, people: person ? [person] : [] });
+  return {
+    ...EMPTY,
+    ...many(saved),
+    version: EMPTY.version,
+    active: saved.active && many(saved.active),
+    sessions: (saved.sessions ?? []).map(many),
+  };
+}
 
 // localStorage rather than IndexedDB because a phone can close the page the
 // moment it locks. Only a write that finishes immediately is sure to be kept.
 export function load(): State {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (saved?.version === 2) return upgrade(saved);
     return saved?.version === EMPTY.version ? { ...EMPTY, ...saved } : EMPTY;
   } catch {
     return EMPTY;
@@ -66,8 +84,11 @@ export function clear(): State {
   return EMPTY;
 }
 
-export const setupKey = (phone: Phone, person: string) => JSON.stringify([phone, person]);
-export const isSetUp = ({ phone, person, tested }: State) => !!phone && !!person && tested === setupKey(phone, person);
+export const setupKey = (phone: Phone | 'android', people: string[]) => JSON.stringify([phone, 'messages', ...[...people].sort()]);
+export const isSetUp = ({ phone, people, tested }: State) => {
+  const device = bridge ? 'android' : phone;
+  return !!device && !!people?.length && tested === setupKey(device, people);
+};
 
 export function length(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
@@ -79,9 +100,15 @@ export function length(ms: number): string {
 export const times = (number: number) => (number === 1 ? 'once' : number === 2 ? 'twice' : `${number} times`);
 
 // Presets read as relationships, and names people type stay as typed.
-export const inSentence = (person: string) =>
-  person === 'Partner' ? 'your partner' : person || 'anyone';
-export const startSentence = (person: string) => (person === 'Partner' ? 'Your partner' : person || 'Someone');
+export function inSentence(people: string[], word: 'and' | 'or' = 'and'): string {
+  const names = people.map((person) => (person === 'Partner' ? 'your partner' : person));
+  const type = word === 'and' ? 'conjunction' : 'disjunction';
+  return names.length ? new Intl.ListFormat('en', { type }).format(names) : 'anyone';
+}
+
+// The app does not ask which of several people it was.
+export const whoNeeded = (people: string[]) =>
+  people.length !== 1 ? 'Someone' : people[0] === 'Partner' ? 'Your partner' : people[0];
 
 const DURING: Record<string, string> = {
   Studying: 'while studying',

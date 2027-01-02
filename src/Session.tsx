@@ -2,13 +2,14 @@ import { useState } from 'preact/hooks';
 import { Dots, PhoneDown } from './art';
 import { animate } from './motion';
 import { QUIET } from './phoneSteps';
+import { bridge, readReport, usePhone, type Report, type Status } from './phone';
 import { Title } from './Title';
 import {
   inSentence,
   isSetUp,
   length,
-  startSentence,
   times,
+  whoNeeded,
   type Active,
   type Session,
   type State,
@@ -21,7 +22,7 @@ const GLANCE = 5_000;
 const FORGOTTEN = 3 * 60 * 60_000;
 
 export const wasAway = (active: Active) => active.leftAt !== undefined && Date.now() - active.leftAt >= GLANCE;
-const quiet = (state: State) => (isSetUp(state) ? QUIET[state.phone!] : 'Do Not Disturb');
+const quiet = (state: State) => (isSetUp(state) && !bridge ? QUIET[state.phone!] : 'Do Not Disturb');
 
 interface RunningProps {
   state: State;
@@ -33,8 +34,8 @@ interface RunningProps {
 export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
   const active = state.active!;
   const [ending, setEnding] = useState<{ end?: number }>();
+  const phone = usePhone();
   const away = active.leftAt === undefined ? 0 : Date.now() - active.leftAt;
-  const person = inSentence(active.person);
 
   const trip = (why: Why) => onTrip({ ...active, leftAt: undefined, trips: [...active.trips, why] });
 
@@ -45,14 +46,20 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
 
   function close(needed: boolean, end?: number) {
     const { leftAt, ...rest } = active;
-    onFinished({ ...rest, needed, ...(end === undefined ? {} : { end }) });
+    const report = readReport();
+    onFinished({
+      ...rest,
+      needed,
+      ...(end === undefined ? {} : { end }),
+      ...(report && { silenced: report.silenced, unlocks: report.unlocks }),
+    });
   }
 
   if (ending) {
     return (
       <div class="ask" key="end">
-        <Title>Did {person} need you?</Title>
-        <p class="lead">Check your calls and messages first.</p>
+        <Title>Did {inSentence(active.people, 'or')} need you?</Title>
+        <p class="lead">{phone && `${reachedLine(phone.report, active.people)} `}Check your calls and messages first.</p>
         <div class="reasons">
           <button type="button" onClick={() => close(false, ending.end)}>
             <strong>No</strong>
@@ -72,7 +79,7 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
 
   if (asking) {
     const reasons: [Why, string, string][] = [
-      ['person', `${startSentence(active.person)} needed me`, 'It couldn’t wait'],
+      ['person', `${whoNeeded(active.people)} needed me`, 'It couldn’t wait'],
       ['habit', 'Just checking', 'Nothing was waiting for me'],
       ['needed', 'I needed my phone', 'Maps, music, a quick search'],
     ];
@@ -104,14 +111,20 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
       <div class="stage">
         <PhoneDown />
       </div>
-      <Title>{active.trips.length ? 'Now leave it there again' : 'Now leave it in another room'}</Title>
+      <Title>{active.trips.length ? 'Now put it away again' : 'Now put your phone away'}</Title>
       <ol class="how">
-        <li>
-          Turn on {quiet(state)}.{isSetUp(state) && ` Only calls from ${person} get through.`}
-        </li>
-        <li>{active.person ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
-        <li>Put it somewhere you’d have to get up for.</li>
+        {phone?.status.quiet ? (
+          <li>{quietLine(phone.status, active.people)}</li>
+        ) : (
+          <li>
+            Turn on {quiet(state)}.
+            {!phone && isSetUp(state) && ` Only ${inSentence(active.people)} can get through.`}
+          </li>
+        )}
+        <li>{active.people.length && !phone?.status.quiet ? 'Turn your sound up and lock your phone.' : 'Lock your phone.'}</li>
+        <li>Put it out of reach.</li>
       </ol>
+      {phone?.status.problem && <p class="fine">Your phone reported a problem: {phone.status.problem}</p>}
       {(active.activity === 'Studying' || active.activity === 'Work') && (
         <p class="tip">On a laptop? Close the social tabs too.</p>
       )}
@@ -120,6 +133,29 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
       </button>
     </div>
   );
+}
+
+function quietLine({ notifications, muted }: Status, people: string[]): string {
+  if (muted) return 'Your phone is set to total silence, so nothing can sound. Turn that off in its sound settings.';
+  if (!people.length) return 'Do Not Disturb is on. Nothing will sound.';
+  const what = notifications ? 'calls and messages' : 'phone calls';
+  return `Do Not Disturb is on. You’ll still hear ${what} from ${inSentence(people)}.`;
+}
+
+function reachedLine({ rang, wrote, silenced }: Report, people: string[]): string {
+  const lines = [];
+  if (rang.length) lines.push(`${inSentence([...new Set(rang)])} called.`);
+  if (wrote.length) lines.push(`${inSentence([...new Set(wrote)])} sent a message.`);
+  if (!lines.length && people.length) lines.push(`Nothing from ${inSentence(people, 'or')}.`);
+  if (silenced) lines.push(`${silenced} other ${silenced === 1 ? 'call' : 'calls'} stayed quiet.`);
+  return lines.join(' ');
+}
+
+// Each time they came back took one unlock, and so did finishing. Only what is
+// left over went unmentioned.
+export function unlocksLine({ unlocks = 0, trips }: Session): string {
+  const more = unlocks - trips.length - 1;
+  return more > 0 ? ` You ${trips.length ? 'also ' : ''}unlocked your phone ${times(more)} without coming here.` : '';
 }
 
 export function tripsLine({ trips }: Session): string {
@@ -146,8 +182,11 @@ export function Result({ session, state, onDone, onHistory }: ResultProps) {
         {session.activity}
         {session.end !== undefined && `, ${length(session.end - session.start)}`}
       </p>
-      <Title>{session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}</Title>
-      <p class="lead">{tripsLine(session)}</p>
+      <Title>{session.needed ? `${whoNeeded(session.people)} needed you.` : 'It could wait.'}</Title>
+      <p class="lead">
+        {unlocksLine(session) && !session.trips.length ? '' : tripsLine(session)}
+        {unlocksLine(session)}
+      </p>
       {sessions.length > 1 && (
         <div class="sofar">
           <Dots sessions={sessions} />
@@ -156,7 +195,9 @@ export function Result({ session, state, onDone, onHistory }: ResultProps) {
           </p>
         </div>
       )}
-      <p class="tip">Turn off {quiet(state)} to hear from everyone again.</p>
+      <p class="tip">
+        {bridge ? 'Your phone is back to how it was.' : `Turn off ${quiet(state)} to hear from everyone again.`}
+      </p>
       <div class="push">
         <button type="button" class="main" onClick={onDone}>
           Done
