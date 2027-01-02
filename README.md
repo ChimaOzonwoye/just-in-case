@@ -16,6 +16,30 @@ https://chimaozonwoye.github.io/just-in-case/
 
 To keep it like an app, tap Share, then Add to Home Screen in Safari, or Install app in your Android browser's menu. On iPhone the installed app starts fresh.
 
+## Android app
+
+The web app shows you how to set up your phone. The Android app, in the `android` folder, does it for you. It shows the same screens, and it also:
+
+- turns Do Not Disturb on when you start and off when you finish
+- turns the ringer up, then puts it back to how it was
+- lets only the people you pick from your contacts ring, and silences other phone calls without declining them
+- tells you who called, how many other calls stayed quiet, and how often you unlocked your phone
+
+It needs Android 10 or newer, and it is not on Google Play. It asks for your contacts, call screening, Do Not Disturb, and notifications. It has no internet permission, so it cannot send anything anywhere.
+
+To build it, install the Android SDK and run these from the main folder:
+
+```bash
+npm ci
+npm run build
+cd android
+./gradlew assembleRelease
+```
+
+The app is then in `android/app/build/outputs/apk/release`.
+
+**Status:** it builds and its automated tests pass. It has not been tried on a real phone yet.
+
 ## Why I am building this
 
 People keep their phones close while studying, at work, and at gatherings with family and friends. The reason sounds responsible: someone might need me. I think that reason often covers for a habit.
@@ -31,13 +55,15 @@ It also keeps one question open: if a message would not pull you away from work,
 ## What it will not do
 
 - It will not decide whether someone needed you. You do.
-- It will not read your messages, block apps, or change your phone's settings. It cannot turn on Do Not Disturb for you.
+- It will not read your messages or block apps.
+- The web app cannot turn on Do Not Disturb for you or change your phone's settings. Only the Android app can.
 - It will not ask for an account or send your answers anywhere. You can save a copy or delete everything in History.
 
 ## Limits
 
 - It cannot tell where your phone is. It notices only when you leave the page and come back.
 - It does not ring. Your phone does, so test the call before you rely on it.
+- The Android app can silence only phone calls by person. Calls in apps such as WhatsApp may ring from anyone in your contacts.
 - Phone menus change. The setup steps show the date they were last checked.
 - It covers phones only. In the same experiment with 22 workers, people moved their distraction to their laptop [5].
 - That experiment moved the phone to another desk, not another room.
