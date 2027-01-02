@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -27,6 +28,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
 
 /** Shows the same screens as the web app, and gives them control of the phone. */
 class MainActivity : Activity() {
@@ -36,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var strip: View
     private var saving = ""
 
+    // Why Do Not Disturb did not turn on, if it did not.
     @Volatile
     private var problem: String? = null
 
@@ -64,7 +67,8 @@ class MainActivity : Activity() {
             addView(strip, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM))
             setOnApplyWindowInsetsListener { _, insets -> fit(insets) }
         })
-        web.loadUrl(HOME)
+        // Android may close the app in the background. This reopens the same screen.
+        if (state == null || web.restoreState(state) == null) web.loadUrl(HOME)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
         }
@@ -78,12 +82,23 @@ class MainActivity : Activity() {
     private fun back() = web.evaluateJavascript(
         "(() => { const open = document.querySelector('dialog[open]'); open?.close(); return !!open })()",
     ) { closed ->
-        val busy = store.active && store.activity != TEST
-        if (closed != "true") if (web.canGoBack() && !busy) web.goBack() else moveTaskToBack(true)
+        if (closed != "true") if (web.canGoBack() && !store.active) web.goBack() else moveTaskToBack(true)
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        web.saveState(state)
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
+        // Some phones stop background work to save battery. Opening the app brings it back.
+        if (store.active) attempt("service") { SessionService.start(this) }
         changed()
     }
 
@@ -205,25 +220,32 @@ class MainActivity : Activity() {
             if (granted(Manifest.permission.READ_CONTACTS)) pickContact() else askForContacts(PICK)
         }
 
+        // The page waits for these to return, so the phone work happens after. A slow
+        // or refused setting can then never freeze a button.
         @JavascriptInterface
         fun start(people: String, activity: String) {
             settledAt = SystemClock.elapsedRealtime() + SETTLE
             store.begin(JSONArray(people).strings(), activity)
-            Alert.restore(this@MainActivity)
-            problem = quiet.start()
-                ?: attempt("service") { SessionService.start(this@MainActivity) }
-                ?: if (sees && !Listener.connected) attempt("listener") {
+            phone.execute {
+                Alert.restore(this@MainActivity)
+                problem = quiet.start()
+                attempt("service") { SessionService.start(this@MainActivity) }
+                if (sees && !Listener.connected) attempt("listener") {
                     NotificationListenerService.requestRebind(Listener.component(this@MainActivity))
-                } else null
-            web.postDelayed(::changed, SETTLE + 100)
+                }
+                web.postDelayed(::changed, SETTLE + 100)
+            }
         }
 
         @JavascriptInterface
         fun stop() {
             store.end()
-            Alert.end(this@MainActivity)
-            problem = quiet.stop() ?: attempt("service") { SessionService.stop(this@MainActivity) }
-            changed()
+            phone.execute {
+                Alert.end(this@MainActivity)
+                quiet.stop()
+                attempt("service") { SessionService.stop(this@MainActivity) }
+                changed()
+            }
         }
 
         /** Adds someone by the name an app shows for them. */
@@ -231,6 +253,11 @@ class MainActivity : Activity() {
         fun add(name: String) {
             store.contacts += name to store.contacts[name].orEmpty()
             changed()
+        }
+
+        @JavascriptInterface
+        fun hear() {
+            Alert.message(this@MainActivity)
         }
 
         @JavascriptInterface
@@ -274,6 +301,12 @@ class MainActivity : Activity() {
             }
         }
 
+        // Without this, Android closes the whole app when the page runs out of memory.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            recreate()
+            return true
+        }
+
         private fun missing() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), null)
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -284,6 +317,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        // One thread, so stopping always runs after the start before it.
+        private val phone = Executors.newSingleThreadExecutor()
         private val CALLERS = listOf(
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.READ_PHONE_STATE,
@@ -295,7 +330,6 @@ class MainActivity : Activity() {
         private const val PICK = 2
         private const val SAVE = 3
         private const val SETTLE = 1500L
-        private const val TEST = "Test"
         private val TYPES = mapOf(
             "html" to "text/html",
             "js" to "text/javascript",

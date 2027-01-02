@@ -94,7 +94,7 @@ class Quiet(private val context: Context) {
 fun attempt(what: String, action: () -> Unit): String? = try {
     action()
     null
-} catch (error: Exception) {
+} catch (error: Throwable) {
     Log.w("JustInCase", what, error)
     "$what: ${error.javaClass.simpleName}: ${error.message}"
 }
