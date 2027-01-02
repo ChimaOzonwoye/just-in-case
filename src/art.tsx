@@ -113,7 +113,11 @@ export function PhoneDown() {
       <rect class="camera" x="14" y="14" width="40" height="52" rx="14" />
       <circle class="lens" cx="34" cy="30" r="8" />
       <circle class="lens" cx="34" cy="50" r="8" />
-      <g class="mark" transform="translate(28 104) scale(0.125)">
+      <g class="mark" transform="translate(28 110) scale(0.125)">
+        <g class="no" stroke-width="36">
+          <path d="M105 48V-90L215 48V-90" />
+          <circle cx="345" cy="-21" r="69" />
+        </g>
         <Letters />
       </g>
     </svg>
