@@ -1,7 +1,7 @@
 import { devices, expect, test } from '@playwright/test';
 
 const MINUTE = 60_000;
-const READY = { person: 'Mom', phone: 'galaxy', tested: JSON.stringify(['galaxy', 'Mom']) };
+const READY = { people: ['Mom'], phone: 'galaxy', tested: JSON.stringify(['galaxy', 'Mom']) };
 const START = new Date('2027-01-04T16:10:00').getTime();
 const tap = (page, name) => page.getByRole('button', { name, exact: true }).click();
 const choose = (page, name) => page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
@@ -27,15 +27,15 @@ async function open(page, state) {
     await page.addInitScript((value) => {
       if (!sessionStorage.seeded) localStorage.setItem('just-in-case', value);
       sessionStorage.seeded = 'yes';
-    }, JSON.stringify({ version: 2, welcomed: true, ...state }));
+    }, JSON.stringify({ version: 3, welcomed: true, ...state }));
   }
   await page.goto('./');
 }
 
 let next = START - 90 * 24 * 60 * MINUTE;
-const session = (activity, trips = [], needed = false, person = 'Mom') => {
+const session = (activity, trips = [], needed = false, people = ['Mom']) => {
   next += 60 * MINUTE;
-  return { activity, person, start: next, end: next + 45 * MINUTE, trips, needed };
+  return { activity, people, start: next, end: next + 45 * MINUTE, trips, needed };
 };
 
 test('first visit: one setup, then a phone that is out of reach', async ({ page }) => {
@@ -45,6 +45,7 @@ test('first visit: one setup, then a phone that is out of reach', async ({ page 
   await expect(heading(page, 'What are you making time for?')).toBeFocused();
   await tap(page, 'Choose who you’d get up for');
   await tap(page, 'Mom');
+  await tap(page, 'Done');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Mom')).toBeFocused();
   await tap(page, 'Samsung Galaxy');
@@ -67,6 +68,8 @@ test('a different person asks for setup again, and it can be skipped', async ({ 
   await tap(page, 'Someone else');
   await page.getByLabel('Their name').fill('Ada');
   await tap(page, 'Add');
+  await tap(page, 'Mom');
+  await tap(page, 'Done');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Ada')).toBeVisible();
   await tap(page, 'Skip for now');
@@ -75,10 +78,63 @@ test('a different person asks for setup again, and it can be skipped', async ({ 
   await expect(heading(page, 'Did Ada need you?')).toBeVisible();
 });
 
+test('several people can get through', async ({ page }) => {
+  await open(page, READY);
+  await choose(page, 'Who you’d get up for');
+  await tap(page, 'Dad');
+  await tap(page, 'Partner');
+  await tap(page, 'Done');
+  await expect(page.getByRole('button', { name: /Mom, Dad, Partner/ })).toBeFocused();
+  const spills = await page.locator('.phone').evaluate((phone) => {
+    const edge = phone.getBoundingClientRect();
+    return [...phone.querySelectorAll('.avatar')].some((circle) => {
+      const { left, right } = circle.getBoundingClientRect();
+      return left < edge.left || right > edge.right;
+    });
+  });
+  expect(spills).toBe(false);
+  await tap(page, 'Put my phone away');
+  await expect(heading(page, 'Make sure you hear Mom, Dad, and your partner')).toBeVisible();
+  await expect(page.locator('.steps')).toContainText('ask Mom, Dad, and your partner to call, one at a time.');
+  await tap(page, 'iPhone');
+  await expect(page.locator('.steps')).toContainText('pick Mom, tap Edit');
+  await expect(page.locator('.steps')).toContainText('Do the same for Dad and your partner.');
+  await tap(page, 'I heard each one ring');
+  await expect(page.getByText('Only calls from Mom, Dad, and your partner get through.')).toBeVisible();
+  await away(page, 20);
+  await choose(page, 'Just checking');
+  await tap(page, 'I’m done');
+  await expect(heading(page, 'Did Mom, Dad, or your partner need you?')).toBeVisible();
+  await choose(page, 'Yes');
+  await expect(heading(page, 'Someone needed you.')).toBeVisible();
+});
+
+test('choosing the same people in another order does not ask for setup again', async ({ page }) => {
+  await open(page, { ...READY, people: ['Mom', 'Dad'], tested: JSON.stringify(['galaxy', 'Dad', 'Mom']) });
+  await choose(page, 'Who you’d get up for');
+  await tap(page, 'Mom');
+  await tap(page, 'Mom');
+  await tap(page, 'Done');
+  await tap(page, 'Put my phone away');
+  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+});
+
+test('keeps the person, setup, and history saved by the last version', async ({ page }) => {
+  const old = { ...session('Work', [], true), person: 'Mom', people: undefined };
+  await open(page, { ...READY, version: 2, people: undefined, person: 'Mom', sessions: [old, { ...old, start: old.start + 1, person: '' }] });
+  await tab(page, 'History');
+  await expect(heading(page, 'Someone needed you 2 of 2 times.')).toBeVisible();
+  await expect(page.getByText('Mom needed you.')).toBeVisible();
+  await tab(page, 'Start');
+  await tap(page, 'Put my phone away');
+  await expect(page.getByText('Only calls from Mom get through.')).toBeVisible();
+});
+
 test('no one: nothing to set up', async ({ page }) => {
   await open(page, {});
   await tap(page, 'Choose who you’d get up for');
   await tap(page, 'No one');
+  await tap(page, 'Done');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Now leave it in another room')).toBeVisible();
   await expect(page.getByText('ringer')).toHaveCount(0);
@@ -181,7 +237,7 @@ test('history answers how often, and compares activities', async ({ page }) => {
 });
 
 test('history with more than one person names no one', async ({ page }) => {
-  await open(page, { sessions: [session('Work', [], true), session('Work', [], false, 'Dad')] });
+  await open(page, { sessions: [session('Work', [], true), session('Work', [], false, ['Dad'])] });
   await tab(page, 'History');
   await expect(heading(page, 'Someone needed you 1 of 2 times.')).toBeVisible();
 });
@@ -222,7 +278,7 @@ test('a session is saved the moment it starts, before the screen finishes moving
     [...document.querySelectorAll('button')].find((button) => button.textContent === 'Put my phone away').click();
     return JSON.parse(localStorage.getItem('just-in-case')).active;
   });
-  expect(active.person).toBe('Mom');
+  expect(active.people).toEqual(['Mom']);
 });
 
 test('quick taps between tabs end on the last one', async ({ page }) => {
@@ -244,7 +300,7 @@ test('data from an earlier version starts fresh instead of breaking', async ({ p
 });
 
 test('the phone’s back button moves between screens', async ({ page }) => {
-  await open(page, { person: 'Mom' });
+  await open(page, { people: ['Mom'] });
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Mom')).toBeVisible();
   await page.goBack();
@@ -257,7 +313,7 @@ for (const [phone, expected] of [
   ['Samsung Galaxy', ['search for Do Not Disturb', 'Allow calls from Mom, and messages from no one', 'tap Do Not Disturb to turn it on']],
 ]) {
   test(`${phone} steps let only their calls through`, async ({ page }) => {
-    await open(page, { person: 'Mom' });
+    await open(page, { people: ['Mom'] });
     await tap(page, 'Put my phone away');
     await tap(page, phone);
     for (const text of [...expected, 'ask Mom to call']) await expect(page.locator('.steps')).toContainText(text);
@@ -275,6 +331,7 @@ test('says so when nothing can be saved', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('isn’t saving this');
   await tap(page, 'Choose who you’d get up for');
   await tap(page, 'No one');
+  await tap(page, 'Done');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Now leave it in another room')).toBeVisible();
 });
@@ -317,7 +374,7 @@ for (const width of [320, 390, 834, 1280]) {
       expect(result, String(name)).toEqual({ sideways: 0, endHidden: false, logoGone: false, small: 0 });
     };
 
-    await open(page, { activity: long, person: long });
+    await open(page, { activity: long, people: [long, 'Mom', 'Dad', 'Partner'] });
     await check('What are you making time for?');
     await tab(page, 'History');
     await check('How often can it wait?');
@@ -328,18 +385,18 @@ for (const width of [320, 390, 834, 1280]) {
     await tap(page, 'Put my phone away');
     for (const phone of ['iPhone', 'Google Pixel', 'Samsung Galaxy']) {
       await tap(page, phone);
-      await check(`Make sure you hear ${long}`);
+      await check(`Make sure you hear ${long}, Mom, Dad, and your partner`);
     }
-    await tap(page, 'I heard it ring');
+    await tap(page, 'I heard each one ring');
     await check('Now leave it in another room');
     await away(page, 200);
     await check('What brought you back?');
     await tap(page, 'I was done a while ago');
-    await check(`Did ${long} need you?`);
+    await check(`Did ${long}, Mom, Dad, or your partner need you?`);
     await choose(page, 'Yes');
-    await check(`${long} needed you.`);
+    await check('Someone needed you.');
     await tap(page, 'See your history');
-    await check(`${long} needed you 1 of 1 time.`);
+    await check('Someone needed you 1 of 1 time.');
   });
 }
 
@@ -348,7 +405,7 @@ test.describe('phone browsers', () => {
   test.use(iPhone);
 
   test('picks the phone it is running on', async ({ page }) => {
-    await open(page, { person: 'Mom' });
+    await open(page, { people: ['Mom'] });
     await expect(page.getByText('Take it with you')).toBeHidden();
     await tap(page, 'Put my phone away');
     await expect(page.getByRole('button', { name: 'iPhone' })).toHaveAttribute('aria-pressed', 'true');

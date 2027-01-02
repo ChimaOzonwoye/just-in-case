@@ -1,4 +1,4 @@
-import type { Phone } from './state';
+import { inSentence, type Phone } from './state';
 
 export const PHONES: Record<Phone, string> = {
   iphone: 'iPhone',
@@ -38,37 +38,39 @@ const MODE = 'Just in Case';
 
 // Only calls are let through. A ring carries to another room, and a text
 // would bring back the habit of looking.
-const GUIDES: Record<Phone, (person: string) => SetupStep[]> = {
-  iphone: (person) => [
+const GUIDES: Record<Phone, (people: string[]) => SetupStep[]> = {
+  iphone: (people) => [
     {
       text: `Open Settings, tap Focus, the plus sign, then Custom. Name it “${MODE}”, tap Next, then Customize Focus.`,
     },
     { text: 'Tap People, then Allow Notifications From, and leave the list empty.' },
     {
-      text: `Open Contacts, pick ${person}, tap Edit, then Ringtone, and turn on Emergency Bypass.`,
+      text: `Open Contacts, pick ${inSentence(people.slice(0, 1))}, tap Edit, then Ringtone, and turn on Emergency Bypass.${
+        people.length > 1 ? ` Do the same for ${inSentence(people.slice(1))}.` : ''
+      }`,
       note: 'Leave it off under Text Tone. Their calls will now always ring, even when your iPhone is silenced.',
     },
     { text: `Open Control Center, tap Focus, then tap “${MODE}” to turn it on.` },
   ],
-  pixel: (person) => [
+  pixel: (people) => [
     { text: `Open Settings, tap Modes, then Create your own mode. Name it “${MODE}” and tap Done.` },
     { text: 'Under Notification filters, tap People.' },
-    allowCalls(person),
+    allowCalls(people),
     { text: `Swipe down from the top of your screen, tap Modes, then “${MODE}” to turn it on.` },
   ],
-  galaxy: (person) => [
+  galaxy: (people) => [
     { text: 'Open Settings, search for Do Not Disturb, then tap Calls and messages.' },
-    allowCalls(person),
+    allowCalls(people),
     { text: 'Swipe down from the top of your screen and tap Do Not Disturb to turn it on.' },
   ],
 };
 
-const allowCalls = (person: string): SetupStep => ({
-  text: `Allow calls from ${person}, and messages from no one.`,
+const allowCalls = (people: string[]): SetupStep => ({
+  text: `Allow calls from ${inSentence(people)}, and messages from no one.`,
   note: 'If your phone offers only groups, such as starred or favorite contacts, add them to that group and choose it.',
 });
 
-export const phoneGuide = (phone: Phone, person: string) => GUIDES[phone](person);
+export const phoneGuide = (phone: Phone, people: string[]) => GUIDES[phone](people);
 
 // What the person turns on each time, in the words their phone uses.
 export const QUIET: Record<Phone, string> = {

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Screen } from './App';
-import { Avatar, Icon, IncomingCall, PhoneUp } from './art';
+import { Avatar, Avatars, Icon, IncomingCall, PhoneUp } from './art';
 import { Sheet } from './Sheet';
 import { Title } from './Title';
 import { ACTIVITIES, inSentence, isSetUp, PEOPLE } from './state';
@@ -12,7 +12,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       <Title>Answer now, or can it wait?</Title>
       <p class="lead">Leave your phone in another room. If it’s someone who matters, you’ll hear it ring.</p>
       <ol class="how">
-        <li>Choose the one person you’d get up for.</li>
+        <li>Choose who you’d get up for.</li>
         <li>Put your phone out of reach, with the ringer up.</li>
         <li>Come back later and see if they needed you.</li>
       </ol>
@@ -52,20 +52,28 @@ function Own({ id, label, max, onAdd }: { id: string; label: string; max: number
 const SHORT: Record<string, string> = { 'Family and friends': 'People' };
 
 export function Start({ state, update, onLeave }: Screen & { onLeave: () => void }) {
-  const [sheet, setSheet] = useState<'activity' | 'person'>();
+  const [sheet, setSheet] = useState<'activity' | 'people'>();
   const [naming, setNaming] = useState(false);
-  const { activity, person } = state;
+  // Kept while this screen is open, so unticking a name does not remove it.
+  const [typed, setTyped] = useState<string[]>([]);
+  const { activity, people } = state;
   const ownActivity = ACTIVITIES.includes(activity) ? undefined : activity;
-  const people = !person || PEOPLE.includes(person) ? PEOPLE : [...PEOPLE, person];
+  const names = [...new Set([...PEOPLE, ...typed, ...(people ?? [])])];
 
-  function choosePerson() {
+  function openPeople() {
     setNaming(false);
-    setSheet('person');
+    setSheet('people');
   }
 
-  function choose(change: { activity?: string; person?: string }) {
-    update(change);
-    setSheet(undefined);
+  function toggle(name: string) {
+    const chosen = people ?? [];
+    update({ people: chosen.includes(name) ? chosen.filter((other) => other !== name) : [...chosen, name] });
+  }
+
+  function add(name: string) {
+    setTyped([...typed, name]);
+    if (!people?.includes(name)) toggle(name);
+    setNaming(false);
   }
 
   return (
@@ -85,20 +93,20 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
       </div>
 
       <div class="stage">
-        <PhoneUp person={person} ready={isSetUp(state)} />
+        <PhoneUp people={people} ready={isSetUp(state)} />
       </div>
 
-      {person === undefined ? (
-        <button type="button" class="main" onClick={choosePerson}>
+      {people === undefined ? (
+        <button type="button" class="main" onClick={openPeople}>
           Choose who you’d get up for
         </button>
       ) : (
         <>
-          <button type="button" class="row" onClick={choosePerson}>
-            <Avatar person={person} />
+          <button type="button" class="row" onClick={openPeople}>
+            <Avatars people={people} />
             <span>
               <small>Who you’d get up for</small>
-              <strong>{person || 'No one'}</strong>
+              <strong>{people.join(', ') || 'No one'}</strong>
             </span>
             <em>Change</em>
           </button>
@@ -110,17 +118,20 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
 
       <Sheet title="What are you doing?" open={sheet === 'activity'} onClose={() => setSheet(undefined)}>
         {sheet === 'activity' && (
-          <Own id="activity" label="Give it a name" max={24} onAdd={(text) => choose({ activity: text })} />
+          <Own id="activity" label="Give it a name" max={24} onAdd={(text) => {
+              update({ activity: text });
+              setSheet(undefined);
+            }} />
         )}
       </Sheet>
 
-      <Sheet title="Who would you get up for?" open={sheet === 'person'} onClose={() => setSheet(undefined)}>
+      <Sheet title="Who would you get up for?" open={sheet === 'people'} onClose={() => setSheet(undefined)}>
         {naming ? (
-          <Own id="person" label="Their name" max={20} onAdd={(text) => choose({ person: text })} />
+          <Own id="person" label="Their name" max={20} onAdd={add} />
         ) : (
           <div class="list">
-            {people.map((name) => (
-              <button key={name} type="button" aria-pressed={name === person} onClick={() => choose({ person: name })}>
+            {names.map((name) => (
+              <button key={name} type="button" aria-pressed={!!people?.includes(name)} onClick={() => toggle(name)}>
                 <Avatar person={name} />
                 {name}
                 <Icon name="check" />
@@ -132,16 +143,21 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
               </span>
               Someone else
             </button>
-            <button type="button" aria-pressed={person === ''} onClick={() => choose({ person: '' })}>
+            <button type="button" aria-pressed={people?.length === 0} onClick={() => update({ people: [] })}>
               <Avatar person="" />
               No one
               <Icon name="check" />
             </button>
           </div>
         )}
-        {person && !naming && isSetUp(state) && (
+        {!naming && (
+          <button type="button" class="main" disabled={!people} onClick={() => setSheet(undefined)}>
+            Done
+          </button>
+        )}
+        {people && !naming && isSetUp(state) && (
           <a class="text center" href="#setup">
-            Check how {inSentence(person)} gets through
+            Check how {inSentence(people)} {people.length > 1 ? 'get' : 'gets'} through
           </a>
         )}
       </Sheet>

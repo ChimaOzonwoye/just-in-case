@@ -4,12 +4,12 @@ import { CHECKED, guessPhone, phoneGuide, PHONES, SOURCES } from './phoneSteps';
 import { Title } from './Title';
 import { inSentence, isSetUp, setupKey, type Phone } from './state';
 
-// Shown once, on the way to the first session with someone. Hearing the ring
+// Shown once, on the way to the first session with anyone. Hearing the ring
 // is what makes it possible to leave the phone in another room.
 export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void }) {
   const phone = state.phone ?? guessPhone();
-  const chosen = state.person!;
-  const person = inSentence(chosen);
+  const chosen = state.people!;
+  const people = inSentence(chosen);
 
   return (
     <>
@@ -17,7 +17,7 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
         <Icon name="back" />
         Back
       </a>
-      <Title>Make sure you hear {person}</Title>
+      <Title>Make sure you hear {people}</Title>
       <p class="lead">Do this once. After that, their calls ring and everything else stays quiet.</p>
       <div class="choices" role="group" aria-label="Your phone">
         {(Object.keys(PHONES) as Phone[]).map((name) => (
@@ -29,13 +29,14 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
       {phone && (
         <>
           <ol class="steps">
-            {phoneGuide(phone, person).map(({ text, note }) => (
+            {phoneGuide(phone, chosen).map(({ text, note }) => (
               <li key={text}>
                 {text}
                 {note && <small>{note}</small>}
               </li>
             ))}
-            <li>Turn your ringer up, leave your phone in the other room, and ask {person} to call.</li>
+            <li>Turn your ringer up, leave your phone in the other room, and ask {people} to call
+              {chosen.length > 1 && ', one at a time'}.</li>
           </ol>
           <p class="fine">
             Menu looks different? See{' '}
@@ -58,7 +59,7 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
               onLeave();
             }}
           >
-            I heard it ring
+            {chosen.length > 1 ? 'I heard each one ring' : 'I heard it ring'}
           </button>
         </>
       )}

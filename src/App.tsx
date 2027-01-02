@@ -38,7 +38,7 @@ function screenOf({ state, view, finished }: Shown) {
   if (finished) return 'result';
   if (!state.welcomed || view === 'how') return 'welcome';
   if (view === 'history') return 'history';
-  return view === 'setup' && state.person ? 'setup' : 'start';
+  return view === 'setup' && state.people?.length ? 'setup' : 'start';
 }
 
 export function App() {
@@ -120,8 +120,8 @@ export function App() {
   }
 
   function leave() {
-    const { activity, person = '' } = now.current.state;
-    update({ active: { activity, person, start: Date.now(), trips: [] } }, home(), 'forward');
+    const { activity, people = [] } = now.current.state;
+    update({ active: { activity, people, start: Date.now(), trips: [] } }, home(), 'forward');
   }
 
   let body;
@@ -161,7 +161,7 @@ export function App() {
       <Start
         {...screen}
         onLeave={() => {
-          if (state.person && !isSetUp(state)) location.hash = 'setup';
+          if (state.people?.length && !isSetUp(state)) location.hash = 'setup';
           else leave();
         }}
       />

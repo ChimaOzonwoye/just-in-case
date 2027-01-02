@@ -30,6 +30,12 @@ export const Avatar = ({ person }: { person: string }) => (
   </span>
 );
 
+export const Avatars = ({ people }: { people: string[] }) => (
+  <span class="avatars">
+    {people.length ? people.slice(0, 3).map((person) => <Avatar key={person} person={person} />) : <Avatar person="" />}
+  </span>
+);
+
 // The number comes from the range kept for fiction, so it reaches no one.
 export function IncomingCall() {
   return (
@@ -72,23 +78,23 @@ export const Logo = () => (
 );
 
 // The same phone is drawn on both screens, so starting a session turns it over.
-export function PhoneUp({ person, ready }: { person?: string; ready: boolean }) {
+export function PhoneUp({ people, ready }: { people?: string[]; ready: boolean }) {
   const [name, note] =
-    person === undefined
+    people === undefined
       ? ['Who can ring?', 'Choose below']
-      : person
-        ? [person, ready ? 'can ring' : 'not set up yet']
+      : people.length
+        ? [people.length > 1 ? `${people.length} people` : people[0], ready ? 'can ring' : 'not set up yet']
         : ['All quiet', 'for everyone'];
   return (
     <div class="phone up" aria-hidden="true">
       <i class="speaker" />
-      <span class="caller" key={name} data-ready={ready}>
-        {person === undefined ? (
+      <span class="caller" key={people?.join()} data-ready={ready}>
+        {people === undefined ? (
           <span class="avatar">
             <Icon name="call" />
           </span>
         ) : (
-          <Avatar person={person} />
+          <Avatars people={people} />
         )}
       </span>
       <strong>{name}</strong>

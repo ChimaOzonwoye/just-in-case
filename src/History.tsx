@@ -3,7 +3,7 @@ import type { Screen } from './App';
 import { Dots, Icon } from './art';
 import { tripsLine } from './Session';
 import { Title } from './Title';
-import { byActivity, comparison, length, startSentence, type Session } from './state';
+import { byActivity, comparison, length, whoNeeded, type Session } from './state';
 
 const day = (time: number) =>
   new Date(time).toLocaleString(undefined, {
@@ -19,8 +19,8 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
   const [removed, setRemoved] = useState<Session>();
   const { sessions } = state;
   const needed = sessions.filter((session) => session.needed).length;
-  const names = new Set(sessions.map((session) => session.person));
-  const who = names.size === 1 ? startSentence([...names][0]) : 'Someone';
+  const groups = new Set(sessions.map((session) => JSON.stringify(session.people)));
+  const who = groups.size === 1 ? whoNeeded(sessions[0].people) : 'Someone';
   const compared = comparison(byActivity(sessions));
 
   function download() {
@@ -84,7 +84,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
                   {session.end !== undefined && `, ${length(session.end - session.start)}`}
                 </strong>
                 <span>
-                  {session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}{' '}
+                  {session.needed ? `${whoNeeded(session.people)} needed you.` : 'It could wait.'}{' '}
                   {session.trips.length > 0 && tripsLine(session)}
                 </span>
                 <small>{day(session.start)}</small>

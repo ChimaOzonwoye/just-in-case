@@ -7,8 +7,8 @@ import {
   inSentence,
   isSetUp,
   length,
-  startSentence,
   times,
+  whoNeeded,
   type Active,
   type Session,
   type State,
@@ -34,7 +34,6 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
   const active = state.active!;
   const [ending, setEnding] = useState<{ end?: number }>();
   const away = active.leftAt === undefined ? 0 : Date.now() - active.leftAt;
-  const person = inSentence(active.person);
 
   const trip = (why: Why) => onTrip({ ...active, leftAt: undefined, trips: [...active.trips, why] });
 
@@ -51,7 +50,7 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
   if (ending) {
     return (
       <div class="ask" key="end">
-        <Title>Did {person} need you?</Title>
+        <Title>Did {inSentence(active.people, 'or')} need you?</Title>
         <p class="lead">Check your calls and messages first.</p>
         <div class="reasons">
           <button type="button" onClick={() => close(false, ending.end)}>
@@ -72,7 +71,7 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
 
   if (asking) {
     const reasons: [Why, string, string][] = [
-      ['person', `${startSentence(active.person)} needed me`, 'It couldn’t wait'],
+      ['person', `${whoNeeded(active.people)} needed me`, 'It couldn’t wait'],
       ['habit', 'Just checking', 'Nothing was waiting for me'],
       ['needed', 'I needed my phone', 'Maps, music, a quick search'],
     ];
@@ -107,9 +106,9 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
       <Title>{active.trips.length ? 'Now leave it there again' : 'Now leave it in another room'}</Title>
       <ol class="how">
         <li>
-          Turn on {quiet(state)}.{isSetUp(state) && ` Only calls from ${person} get through.`}
+          Turn on {quiet(state)}.{isSetUp(state) && ` Only calls from ${inSentence(active.people)} get through.`}
         </li>
-        <li>{active.person ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
+        <li>{active.people.length ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
         <li>Put it somewhere you’d have to get up for.</li>
       </ol>
       {(active.activity === 'Studying' || active.activity === 'Work') && (
@@ -146,7 +145,7 @@ export function Result({ session, state, onDone, onHistory }: ResultProps) {
         {session.activity}
         {session.end !== undefined && `, ${length(session.end - session.start)}`}
       </p>
-      <Title>{session.needed ? `${startSentence(session.person)} needed you.` : 'It could wait.'}</Title>
+      <Title>{session.needed ? `${whoNeeded(session.people)} needed you.` : 'It could wait.'}</Title>
       <p class="lead">{tripsLine(session)}</p>
       {sessions.length > 1 && (
         <div class="sofar">
