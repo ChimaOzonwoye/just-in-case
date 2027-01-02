@@ -1,3 +1,5 @@
+import { bridge } from './phone';
+
 export type Why = 'person' | 'habit' | 'needed';
 export type Phone = 'iphone' | 'pixel' | 'galaxy';
 
@@ -10,6 +12,9 @@ export interface Session {
   needed: boolean;
   // Missing when they forgot to finish, so the length is not known.
   end?: number;
+  // Counted by the Android app only.
+  silenced?: number;
+  unlocks?: number;
 }
 
 export interface Active {
@@ -79,9 +84,11 @@ export function clear(): State {
   return EMPTY;
 }
 
-export const setupKey = (phone: Phone, people: string[]) => JSON.stringify([phone, ...[...people].sort()]);
-export const isSetUp = ({ phone, people, tested }: State) =>
-  !!phone && !!people?.length && tested === setupKey(phone, people);
+export const setupKey = (phone: Phone | 'android', people: string[]) => JSON.stringify([phone, ...[...people].sort()]);
+export const isSetUp = ({ phone, people, tested }: State) => {
+  const device = bridge ? 'android' : phone;
+  return !!device && !!people?.length && tested === setupKey(device, people);
+};
 
 export function length(ms: number): string {
   const minutes = Math.floor(ms / 60_000);

@@ -1,6 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Screen } from './App';
 import { Avatar, Avatars, Icon, IncomingCall, PhoneUp } from './art';
+import { bridge, usePhone } from './phone';
 import { Sheet } from './Sheet';
 import { Title } from './Title';
 import { ACTIVITIES, inSentence, isSetUp, PEOPLE } from './state';
@@ -58,7 +59,17 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
   const [typed, setTyped] = useState<string[]>([]);
   const { activity, people } = state;
   const ownActivity = ACTIVITIES.includes(activity) ? undefined : activity;
-  const names = [...new Set([...PEOPLE, ...typed, ...(people ?? [])])];
+  const phone = usePhone();
+  const listed = phone ? phone.status.people : [...PEOPLE, ...typed];
+  const names = [...new Set([...listed, ...(people ?? [])])];
+
+  // Android adds the picked contact to its list. Tick it straight away.
+  const known = useRef(phone?.status.people);
+  useEffect(() => {
+    const added = phone?.status.people.find((name) => !known.current!.includes(name));
+    known.current = phone?.status.people;
+    if (added && !people?.includes(added)) toggle(added);
+  }, [phone]);
 
   function openPeople() {
     setNaming(false);
@@ -137,11 +148,11 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
                 <Icon name="check" />
               </button>
             ))}
-            <button type="button" onClick={() => setNaming(true)}>
+            <button type="button" onClick={() => (bridge ? bridge.pick() : setNaming(true))}>
               <span class="avatar">
                 <Icon name="add" />
               </span>
-              Someone else
+              {bridge ? 'Add from contacts' : 'Someone else'}
             </button>
             <button type="button" aria-pressed={people?.length === 0} onClick={() => update({ people: [] })}>
               <Avatar person="" />

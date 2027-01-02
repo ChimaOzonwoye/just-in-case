@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { Screen } from './App';
 import { Dots, Icon } from './art';
 import { tripsLine } from './Session';
+import { bridge } from './phone';
 import { Title } from './Title';
 import { byActivity, comparison, length, whoNeeded, type Session } from './state';
 
@@ -24,6 +25,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
   const compared = comparison(byActivity(sessions));
 
   function download() {
+    if (bridge) return bridge.save(JSON.stringify(sessions, null, 2));
     const url = URL.createObjectURL(new Blob([JSON.stringify(sessions, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -106,7 +108,7 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
       </section>
 
       <section class="data">
-        <p>Your history lives only in this browser. Delete it and it’s gone for good.</p>
+        <p>Your history lives only {bridge ? 'on this phone' : 'in this browser'}. Delete it and it’s gone for good.</p>
         {deleting ? (
           <div class="pair" role="group" aria-label="Delete everything?">
             <button type="button" class="outline" ref={(button) => button?.focus()} onClick={() => setDeleting(false)}>

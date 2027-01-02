@@ -350,6 +350,131 @@ test('works offline and contacts no other site', async ({ page, context, baseURL
   expect(outside).toEqual([]);
 });
 
+// Stands in for the Android app, which offers the page these same calls.
+async function android(page, given = {}) {
+  await page.addInitScript((start) => {
+    const status = { dnd: true, contacts: true, calls: true, people: ['Mom'], active: false, quiet: false, blocked: [], ...start };
+    const fresh = { rang: [], silenced: 0, unlocks: 0 };
+    window.fake = { status, report: fresh, log: [] };
+    fake.set = (change, report) => {
+      Object.assign(status, change);
+      fake.report = { ...fake.report, ...report };
+      dispatchEvent(new Event('phone'));
+    };
+    window.JustInCase = {
+      status: () => JSON.stringify(status),
+      report: () => JSON.stringify(fake.report),
+      allow: (what) => fake.set({ [what]: true }),
+      pick: () => fake.set({ people: [...status.people, 'Ada'] }),
+      start: (people, activity) => {
+        fake.log.push(`start ${people} ${activity}`);
+        fake.report = fresh;
+        fake.set({ active: true, quiet: status.dnd });
+      },
+      stop: () => {
+        fake.log.push('stop');
+        fake.set({ active: false, quiet: false });
+      },
+      save: () => fake.log.push('save'),
+      forget: () => fake.set({ people: [] }),
+      tint: () => {},
+    };
+  }, given);
+}
+const fake = (page, change, report) => page.evaluate(([a, b]) => window.fake.set(a, b), [change, report]);
+const log = (page) => page.evaluate(() => window.fake.log);
+const ANDROID = { people: ['Mom'], tested: JSON.stringify(['android', 'Mom']) };
+
+test('android: allows, tests with a real call, then turns everything on itself', async ({ page }) => {
+  await android(page, { dnd: false, contacts: false, calls: false, people: [] });
+  await open(page, {});
+  await tap(page, 'Choose who you’d get up for');
+  await expect(page.getByRole('button', { name: 'Mom' })).toHaveCount(0);
+  await tap(page, 'Add from contacts');
+  await expect(page.getByRole('button', { name: 'Ada', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await tap(page, 'Done');
+  await tap(page, 'Put my phone away');
+  await expect(heading(page, 'Make sure you hear Ada')).toBeVisible();
+  for (const what of ['Know who is calling', 'Keep other calls quiet', 'Silence everything else']) {
+    await tap(page, `Allow: ${what}`);
+  }
+  await tap(page, 'Start the test');
+  await expect(page.getByText('Waiting for Ada to call.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'I heard it ring' })).toBeDisabled();
+  await fake(page, {}, { rang: ['Ada'] });
+  await expect(page.getByText('Ada called. Did you hear it?')).toBeVisible();
+  await tap(page, 'I heard it ring');
+  await expect(page.getByText('Only calls from Ada ring.')).toBeVisible();
+  expect(await log(page)).toEqual(['start ["Ada"] Test', 'start ["Ada"] Studying']);
+});
+
+test('android: reports what happened and puts the phone back', async ({ page }) => {
+  await android(page);
+  await open(page, ANDROID);
+  await tap(page, 'Put my phone away');
+  await expect(page.getByText('Do Not Disturb is on and the ringer is up.')).toBeVisible();
+  await expect(page.getByText('Turn on')).toHaveCount(0);
+  await fake(page, {}, { rang: [], silenced: 2, unlocks: 4 });
+  await away(page, 30);
+  await choose(page, 'Just checking');
+  await tap(page, 'I’m done');
+  await expect(page.getByText('No calls from Mom. 2 other calls stayed quiet. Check your messages first.')).toBeVisible();
+  await choose(page, 'No');
+  await expect(page.getByText('You also unlocked your phone twice without coming here.')).toBeVisible();
+  await expect(page.getByText('Your phone is back to how it was.')).toBeVisible();
+  expect(await log(page)).toEqual(['start ["Mom"] Studying', 'stop']);
+  expect((await stored(page)).sessions[0]).toMatchObject({ silenced: 2, unlocks: 4 });
+});
+
+test('android: says so when another setting blocks someone, or access is missing', async ({ page }) => {
+  await android(page);
+  await open(page, ANDROID);
+  await tap(page, 'Put my phone away');
+  await fake(page, { blocked: ['Mom'] });
+  await expect(page.getByText('another setting on your phone blocks Mom')).toBeVisible();
+  await fake(page, { blocked: [], calls: false });
+  await expect(page.getByText('Anyone in your contacts can ring.')).toBeVisible();
+  await fake(page, { quiet: false });
+  await expect(page.getByText('Turn on Do Not Disturb.')).toBeVisible();
+});
+
+test('android: deleting everything also forgets the picked contacts', async ({ page }) => {
+  await android(page);
+  await open(page, { ...ANDROID, sessions: [session('Work')] });
+  await tab(page, 'History');
+  await expect(page.getByText('Your history lives only on this phone.')).toBeVisible();
+  await tap(page, 'Delete everything');
+  await tap(page, 'Yes, delete it all');
+  await tap(page, 'Try it now');
+  await tap(page, 'Choose who you’d get up for');
+  await expect(page.getByRole('button', { name: 'Mom' })).toHaveCount(0);
+});
+
+test('android: every screen fits a small phone', async ({ page }) => {
+  await android(page, { dnd: false, contacts: false, calls: false });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, { people: ['Mom'] });
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await tap(page, 'Put my phone away');
+  await expect(heading(page, 'Make sure you hear Mom')).toBeVisible();
+  await fits();
+  await fake(page, { dnd: true, contacts: true, calls: true });
+  await fits();
+  await tap(page, 'Start the test');
+  await fits();
+});
+
+test('android: never leaves the phone silenced by accident', async ({ page }) => {
+  await android(page, { active: true, quiet: true });
+  await open(page, { people: ['Mom'] });
+  await expect.poll(() => log(page)).toEqual(['stop']);
+  await tap(page, 'Put my phone away');
+  await tap(page, 'Start the test');
+  await page.goBack();
+  await expect(heading(page, 'What are you making time for?')).toBeVisible();
+  await expect.poll(() => log(page)).toEqual(['stop', 'start ["Mom"] Test', 'stop']);
+});
+
 for (const width of [320, 390, 834, 1280]) {
   test(`every screen fits ${width}px`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });

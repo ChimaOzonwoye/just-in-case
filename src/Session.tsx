@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { Dots, PhoneDown } from './art';
 import { animate } from './motion';
 import { QUIET } from './phoneSteps';
+import { bridge, readReport, usePhone, type Report, type Status } from './phone';
 import { Title } from './Title';
 import {
   inSentence,
@@ -21,7 +22,7 @@ const GLANCE = 5_000;
 const FORGOTTEN = 3 * 60 * 60_000;
 
 export const wasAway = (active: Active) => active.leftAt !== undefined && Date.now() - active.leftAt >= GLANCE;
-const quiet = (state: State) => (isSetUp(state) ? QUIET[state.phone!] : 'Do Not Disturb');
+const quiet = (state: State) => (isSetUp(state) && !bridge ? QUIET[state.phone!] : 'Do Not Disturb');
 
 interface RunningProps {
   state: State;
@@ -33,6 +34,7 @@ interface RunningProps {
 export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
   const active = state.active!;
   const [ending, setEnding] = useState<{ end?: number }>();
+  const phone = usePhone();
   const away = active.leftAt === undefined ? 0 : Date.now() - active.leftAt;
 
   const trip = (why: Why) => onTrip({ ...active, leftAt: undefined, trips: [...active.trips, why] });
@@ -44,14 +46,20 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
 
   function close(needed: boolean, end?: number) {
     const { leftAt, ...rest } = active;
-    onFinished({ ...rest, needed, ...(end === undefined ? {} : { end }) });
+    const report = readReport();
+    onFinished({
+      ...rest,
+      needed,
+      ...(end === undefined ? {} : { end }),
+      ...(report && { silenced: report.silenced, unlocks: report.unlocks }),
+    });
   }
 
   if (ending) {
     return (
       <div class="ask" key="end">
         <Title>Did {inSentence(active.people, 'or')} need you?</Title>
-        <p class="lead">Check your calls and messages first.</p>
+        <p class="lead">{phone && callsLine(phone.report, active.people)}Check your {!phone && 'calls and '}messages first.</p>
         <div class="reasons">
           <button type="button" onClick={() => close(false, ending.end)}>
             <strong>No</strong>
@@ -105,10 +113,15 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
       </div>
       <Title>{active.trips.length ? 'Now leave it there again' : 'Now leave it in another room'}</Title>
       <ol class="how">
-        <li>
-          Turn on {quiet(state)}.{isSetUp(state) && ` Only calls from ${inSentence(active.people)} get through.`}
-        </li>
-        <li>{active.people.length ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
+        {phone?.status.quiet ? (
+          <li>{quietLine(phone.status, active.people)}</li>
+        ) : (
+          <li>
+            Turn on {quiet(state)}.
+            {!phone && isSetUp(state) && ` Only calls from ${inSentence(active.people)} get through.`}
+          </li>
+        )}
+        <li>{active.people.length && !phone?.status.quiet ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
         <li>Put it somewhere you’d have to get up for.</li>
       </ol>
       {(active.activity === 'Studying' || active.activity === 'Work') && (
@@ -119,6 +132,30 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
       </button>
     </div>
   );
+}
+
+function quietLine({ calls, contacts, blocked }: Status, people: string[]): string {
+  if (!people.length) return 'Do Not Disturb is on. No calls will ring.';
+  if (blocked.length) {
+    return `Do Not Disturb is on, but another setting on your phone blocks ${inSentence(blocked)}. Turn that one off.`;
+  }
+  if (!calls || !contacts) return 'Do Not Disturb is on and the ringer is up. Anyone in your contacts can ring.';
+  return `Do Not Disturb is on and the ringer is up. Only calls from ${inSentence(people)} ring.`;
+}
+
+function callsLine({ rang, silenced }: Report, people: string[]): string {
+  const quiet = silenced ? ` ${silenced} other ${silenced === 1 ? 'call' : 'calls'} stayed quiet.` : '';
+  if (!people.length) return quiet.trim() && `${quiet.trim()} `;
+  const names = [...new Set(rang)];
+  const called = names.length ? `${inSentence(names)} called.` : `No calls from ${inSentence(people, 'or')}.`;
+  return `${called[0].toUpperCase()}${called.slice(1)}${quiet} `;
+}
+
+// Each time they came back took one unlock, and so did finishing. Only what is
+// left over went unmentioned.
+export function unlocksLine({ unlocks = 0, trips }: Session): string {
+  const more = unlocks - trips.length - 1;
+  return more > 0 ? ` You ${trips.length ? 'also ' : ''}unlocked your phone ${times(more)} without coming here.` : '';
 }
 
 export function tripsLine({ trips }: Session): string {
@@ -146,7 +183,10 @@ export function Result({ session, state, onDone, onHistory }: ResultProps) {
         {session.end !== undefined && `, ${length(session.end - session.start)}`}
       </p>
       <Title>{session.needed ? `${whoNeeded(session.people)} needed you.` : 'It could wait.'}</Title>
-      <p class="lead">{tripsLine(session)}</p>
+      <p class="lead">
+        {unlocksLine(session) && !session.trips.length ? '' : tripsLine(session)}
+        {unlocksLine(session)}
+      </p>
       {sessions.length > 1 && (
         <div class="sofar">
           <Dots sessions={sessions} />
@@ -155,7 +195,9 @@ export function Result({ session, state, onDone, onHistory }: ResultProps) {
           </p>
         </div>
       )}
-      <p class="tip">Turn off {quiet(state)} to hear from everyone again.</p>
+      <p class="tip">
+        {bridge ? 'Your phone is back to how it was.' : `Turn off ${quiet(state)} to hear from everyone again.`}
+      </p>
       <div class="push">
         <button type="button" class="main" onClick={onDone}>
           Done

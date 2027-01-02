@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Logo } from './art';
 import { History } from './History';
+import { AndroidSetup } from './AndroidSetup';
+import { bridge, readStatus } from './phone';
 import { animate, type Move } from './motion';
 import { Result, Running, wasAway } from './Session';
 import { Setup } from './Setup';
@@ -19,6 +21,15 @@ const TABS = [
 
 const SCENES = ['study', 'work', 'people'];
 const sceneOf = (activity: string) => SCENES[ACTIVITIES.indexOf(activity)] ?? 'other';
+
+// The scene colors from the styles, for the top bar and for below the tabs.
+const pair = (top: string, tabs: string): [string, string][] => [[top, top], [top, tabs]];
+const BARS: Record<string, [string, string][]> = {
+  study: pair('#0f3a33', '#08201c'),
+  work: pair('#1a3159', '#0e1b31'),
+  people: pair('#5f2232', '#34131c'),
+  other: pair('#3d2656', '#22152f'),
+};
 
 // Views live in the address, so the phone's own back button moves between them
 // instead of closing the app.
@@ -80,6 +91,11 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', watch);
   }, []);
 
+  // The phone must never stay silenced by a session the page no longer has.
+  useEffect(() => {
+    if (bridge && !now.current.state.active && readStatus().active) bridge.stop();
+  }, []);
+
   useEffect(() => {
     // Some browsers slide the page themselves on a back swipe.
     let moved = false;
@@ -121,7 +137,13 @@ export function App() {
 
   function leave() {
     const { activity, people = [] } = now.current.state;
+    bridge?.start(JSON.stringify(people), activity);
     update({ active: { activity, people, start: Date.now(), trips: [] } }, home(), 'forward');
+  }
+
+  function forget() {
+    bridge?.forget();
+    go({ state: clear(), ...home() }, 'back');
   }
 
   let body;
@@ -131,13 +153,14 @@ export function App() {
         state={state}
         asking={shown.asking}
         onTrip={(active) => update({ active }, { asking: false }, 'back')}
-        onFinished={(session) =>
+        onFinished={(session) => {
+          bridge?.stop();
           update(
             { active: undefined, sessions: [...now.current.state.sessions, session] },
             { finished: session, asking: false },
             'forward',
-          )
-        }
+          );
+        }}
       />
     );
   else if (on === 'result')
@@ -154,8 +177,8 @@ export function App() {
     );
   else if (welcome) body = <Welcome onDone={() => update({ welcomed: true }, home(), 'forward')} />;
   else if (on === 'history')
-    body = <History {...screen} onDelete={() => go({ state: clear(), ...home() }, 'back')} />;
-  else if (on === 'setup') body = <Setup {...screen} onLeave={leave} />;
+    body = <History {...screen} onDelete={forget} />;
+  else if (on === 'setup') body = bridge ? <AndroidSetup {...screen} onLeave={leave} /> : <Setup {...screen} onLeave={leave} />;
   else
     body = (
       <Start
@@ -170,6 +193,10 @@ export function App() {
   const scene = inSession || on === 'start' || on === 'setup'
     ? sceneOf(finished?.activity ?? state.active?.activity ?? state.activity)
     : 'study';
+
+  // Behind the phone's own bars, the app draws the same colors as the page.
+  const nav = !inSession && !welcome;
+  useEffect(() => bridge?.tint(...BARS[scene][nav ? 1 : 0]), [scene, nav]);
 
   return (
     <div class="page" data-scene={scene}>
