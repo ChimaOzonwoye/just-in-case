@@ -39,6 +39,8 @@
 
 * {
   box-sizing: border-box;
+  /* Buttons show their own press, so the browser's gray flash is not needed. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -70,7 +72,8 @@ main {
   width: 100%;
   max-width: 36rem;
   margin-inline: auto;
-  padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
+  padding-left: max(1.25rem, env(safe-area-inset-left));
+  padding-right: max(1.25rem, env(safe-area-inset-right));
 }
 
 header > div {
@@ -87,7 +90,7 @@ header > div {
   gap: 0.65rem;
   color: inherit;
   font: 700 1.125rem 'Bricolage Grotesque', system-ui, sans-serif;
-  text-decoration: none;
+  user-select: none;
 }
 
 .logo {
@@ -97,13 +100,15 @@ header > div {
   background: #0c1614;
 }
 
-:is(.logo, .phone .mark) {
+.logo,
+.phone .mark {
   fill: none;
   stroke: #fffaf0;
   stroke-linecap: round;
 }
 
-:is(.logo, .phone .mark) circle {
+.logo circle,
+.phone .mark circle {
   fill: var(--mark);
   stroke: none;
 }
@@ -146,6 +151,7 @@ nav {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
+  background: #08201c;
   background: color-mix(in srgb, var(--scene), #000 45%);
 }
 
@@ -166,17 +172,22 @@ main {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding-block: 1.75rem 1.5rem;
+  padding-top: 1.75rem;
+  padding-bottom: 1.5rem;
 }
 
-main > :is(.welcome, .start, .running, .ask, .result) {
+main > .welcome,
+main > .start,
+main > .running,
+main > .ask,
+main > .result {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
 
-.page:has(nav) main {
+.page[data-tabs='true'] main {
   padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
 }
 
@@ -228,7 +239,9 @@ p {
   text-align: center;
 }
 
-:is(a, button, input):focus-visible {
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
   outline: 3px solid var(--mark);
   outline-offset: 3px;
 }
@@ -257,7 +270,8 @@ a.main {
   cursor: pointer;
 }
 
-:is(a, button).main {
+a.main,
+button.main {
   width: 100%;
   min-height: 3.75rem;
   border-color: transparent;
@@ -318,14 +332,20 @@ a.main:active {
   counter-reset: step;
 }
 
-:is(.how, .steps) li {
+.how li,
+.steps li {
   counter-increment: step;
   position: relative;
   min-height: 2rem;
   padding: 0.15rem 0 0 2.9rem;
 }
 
-:is(.how, .steps) li::before {
+.how strong {
+  display: block;
+}
+
+.how li::before,
+.steps li::before {
   content: counter(step);
   position: absolute;
   left: 0;
@@ -816,11 +836,13 @@ em {
 .sheet {
   width: 100%;
   max-width: 36rem;
+  max-height: 88vh;
   max-height: 88dvh;
   margin: auto auto 0;
   padding: 0;
   border: 0;
   border-radius: 1.75rem 1.75rem 0 0;
+  background: #0b2824;
   background: color-mix(in srgb, var(--scene), #000 30%);
   color: var(--text);
   transform: translateY(100%);
@@ -1151,11 +1173,13 @@ main {
     font-size: 1rem;
   }
 
-  .page:has(nav) main {
+  .page[data-tabs='true'] main {
     padding-bottom: 1.5rem;
   }
 
-  main > :is(.welcome, .ask, .result) {
+  main > .welcome,
+  main > .ask,
+  main > .result {
     flex: none;
   }
 

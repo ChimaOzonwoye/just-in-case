@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.service.notification.StatusBarNotification
+import android.view.ViewGroup
+import android.webkit.WebView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -191,5 +193,22 @@ class PhoneTest {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertFalse(activity.isFinishing)
         assertTrue(context.assets.list("web")!!.contains("index.html"))
+    }
+
+    @Test
+    fun `starting and stopping never make the page wait for the phone`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val web = (activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup).getChildAt(0) as WebView
+        val bridge = shadowOf(web).getJavascriptInterface("JustInCase")
+        fun call(name: String, vararg values: String) = Thread {
+            bridge.javaClass.getMethod(name, *Array(values.size) { String::class.java })
+                .apply { isAccessible = true }.invoke(bridge, *values)
+        }.apply { start() }.join()
+        call("start", "[\"Ify\"]", "Studying")
+        assertTrue(store.active)
+        repeat(100) { if (notifications.automaticZenRules.isEmpty()) Thread.sleep(20) }
+        assertEquals(1, notifications.automaticZenRules.size)
+        call("stop")
+        assertFalse(store.active)
     }
 }

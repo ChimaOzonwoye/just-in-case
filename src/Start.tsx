@@ -4,27 +4,44 @@ import { Avatar, Avatars, Icon, IncomingCall, PhoneUp } from './art';
 import { bridge, usePhone } from './phone';
 import { Sheet } from './Sheet';
 import { Title } from './Title';
-import { ACTIVITIES, inSentence, isSetUp, PEOPLE } from './state';
+import { ACTIVITIES, isSetUp, PEOPLE } from './state';
 
 export function Welcome({ onDone }: { onDone: () => void }) {
   return (
     <div class="welcome">
       <IncomingCall />
-      <Title>Answer now, or can it wait?</Title>
-      <p class="lead">Put your phone away with peace of mind. If someone who matters reaches out, you’ll hear it.</p>
+      <Title>No more “just in case.”</Title>
+      <p class="lead">Put your phone down without missing the people who matter.</p>
       <ol class="how">
-        <li>Choose who can reach you.</li>
-        <li>Put your phone away. Everyone else stays quiet.</li>
-        <li>Come back later and see if they needed you.</li>
+        <li>
+          <strong>Pick your people</strong>
+          Their calls and messages always come through.
+        </li>
+        <li>
+          <strong>Put your phone down</strong>
+          Everything else stays silent.
+        </li>
+        <li>
+          <strong>See who needed you</strong>
+          And how often it could wait.
+        </li>
       </ol>
       <button type="button" class="main" onClick={onDone}>
-        Try it now
+        Get started
       </button>
     </div>
   );
 }
 
-function Own({ id, label, max, onAdd }: { id: string; label: string; max: number; onAdd: (text: string) => void }) {
+interface OwnProps {
+  id: string;
+  label: string;
+  hint?: string;
+  max: number;
+  onAdd: (text: string) => void;
+}
+
+function Own({ id, label, hint, max, onAdd }: OwnProps) {
   const [text, setText] = useState('');
   return (
     <form
@@ -35,8 +52,10 @@ function Own({ id, label, max, onAdd }: { id: string; label: string; max: number
       }}
     >
       <label for={id}>{label}</label>
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
       <input
         id={id}
+        aria-describedby={hint && `${id}-hint`}
         ref={(input) => input?.focus()}
         maxLength={max}
         autocomplete="off"
@@ -113,36 +132,42 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
 
       {people === undefined ? (
         <button type="button" class="main" onClick={openPeople}>
-          Choose who can reach you
+          Pick your people
         </button>
       ) : (
         <>
           <button type="button" class="row" onClick={openPeople}>
             <Avatars people={people} />
             <span>
-              <small>Who can reach you</small>
+              <small>Can always reach you</small>
               <strong>{people.join(', ') || 'No one'}</strong>
             </span>
             <em>Change</em>
           </button>
           <button type="button" class="main" onClick={onLeave}>
-            Put my phone away
+            Start session
           </button>
         </>
       )}
 
-      <Sheet title="What are you doing?" open={sheet === 'activity'} onClose={() => setSheet(undefined)}>
+      <Sheet title="What are you making time for?" open={sheet === 'activity'} onClose={() => setSheet(undefined)}>
         {sheet === 'activity' && (
-          <Own id="activity" label="Give it a name" max={24} onAdd={(text) => {
+          <Own id="activity" label="Name" max={24} onAdd={(text) => {
               update({ activity: text });
               setSheet(undefined);
             }} />
         )}
       </Sheet>
 
-      <Sheet title="Who can reach you?" open={sheet === 'people'} onClose={() => setSheet(undefined)}>
+      <Sheet title={naming && bridge ? 'Add someone by name' : 'Who can always reach you?'} open={sheet === 'people'} onClose={() => setSheet(undefined)}>
         {naming ? (
-          <Own id="person" label={bridge ? 'Name or username, as it shows on their messages' : 'Their name'} max={bridge ? 40 : 20} onAdd={add} />
+          <Own
+            id="person"
+            label={bridge ? 'Name or username' : 'Name'}
+            hint={bridge ? 'Type it the way WhatsApp, Instagram, or another app shows it. For example, Maya or @maya.j' : undefined}
+            max={bridge ? 40 : 20}
+            onAdd={add}
+          />
         ) : (
           <div class="list">
             {names.map((name) => (
@@ -157,14 +182,14 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
                 <span class="avatar">
                   <Icon name="add" />
                 </span>
-                Add from contacts
+                Choose from contacts
               </button>
             )}
             <button type="button" onClick={() => setNaming(true)}>
               <span class="avatar">
                 <Icon name={bridge ? 'at' : 'add'} />
               </span>
-              {bridge ? 'Add by username' : 'Someone else'}
+              {bridge ? 'Add by name or username' : 'Someone else'}
             </button>
             <button type="button" aria-pressed={people?.length === 0} onClick={() => update({ people: [] })}>
               <Avatar person="" />
@@ -178,11 +203,16 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
             Done
           </button>
         )}
-        {people && !naming && isSetUp(state) && (
-          <a class="text center" href="#setup">
-            Check how {inSentence(people)} {people.length > 1 ? 'get' : 'gets'} through
-          </a>
-        )}
+        {!!people?.length && !naming && isSetUp(state) &&
+          (bridge ? (
+            <button type="button" class="text center" onClick={() => bridge!.hear()}>
+              Play the alert sound
+            </button>
+          ) : (
+            <a class="text center" href="#setup">
+              See the setup steps
+            </a>
+          ))}
       </Sheet>
     </div>
   );

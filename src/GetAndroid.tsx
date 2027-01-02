@@ -12,30 +12,30 @@ export function GetAndroid() {
         <Icon name="back" />
         Back
       </a>
-      <Title>Get the Android app</Title>
-      <p class="lead">It turns on Do Not Disturb for you. You still hear calls and messages from the people you choose, in any app.</p>
+      <Title>Just in Case for Android</Title>
+      <p class="lead">One tap silences everything except calls and messages from your people.</p>
       {guessPhone() === 'iphone' ? (
-        <p class="notice">This one is for Android phones only. On your iPhone, keep using Just in Case here.</p>
+        <p class="notice">Made for Android. On iPhone, use Just in Case right here in your browser.</p>
       ) : (
         <>
           <a class="main" href={APP} download="just-in-case.apk">
             Download for Android
           </a>
           <ol class="how">
-            <li>Open the downloaded file on your phone.</li>
-            <li>If your phone asks, allow installs from your browser. It asks because the app isn’t on Google Play.</li>
-            <li>Open Just in Case and choose who can reach you.</li>
+            <li>Open the download.</li>
+            <li>If Android asks, allow your browser to install apps.</li>
+            <li>Open Just in Case and pick your people.</li>
           </ol>
           <div class="scan">
             <img src="./get-android.svg" alt="" width="112" height="112" />
             <p>
-              <strong>On a computer?</strong>
-              Point your Android phone’s camera here to download it there.
+              <strong>Scan the QR code</strong>
+              Get the app on your Android phone.
             </p>
           </div>
         </>
       )}
-      <p class="fine">This is a test version for Android 10 or newer. Run the test in the app before you rely on it.</p>
+      <p class="fine">Early release for Android 10 and up.</p>
     </>
   );
 }

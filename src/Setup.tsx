@@ -4,8 +4,7 @@ import { CHECKED, guessPhone, phoneGuide, PHONES, SOURCES } from './phoneSteps';
 import { Title } from './Title';
 import { inSentence, isSetUp, setupKey, type Phone } from './state';
 
-// Shown once, on the way to the first session with anyone. Hearing the ring
-// is what makes it possible to put the phone away.
+// Shown once, on the way to the first session with anyone.
 export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void }) {
   const phone = state.phone ?? guessPhone();
   const chosen = state.people!;
@@ -17,8 +16,8 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
         <Icon name="back" />
         Back
       </a>
-      <Title>Make sure you hear {people}</Title>
-      <p class="lead">Do this once. After that, you hear them and everything else stays quiet.</p>
+      <Title>Let {people} through</Title>
+      <p class="lead">Set this up once. Everything else stays silent.</p>
       <div class="choices" role="group" aria-label="Your phone">
         {(Object.keys(PHONES) as Phone[]).map((name) => (
           <button key={name} type="button" aria-pressed={name === phone} onClick={() => update({ phone: name })}>
@@ -29,8 +28,8 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
       {phone && phone !== 'iphone' && (
         <a class="offer" href="#android">
           <span>
-            <strong>Skip these steps</strong>
-            The Android app does them for you.
+            <strong>Skip the setup</strong>
+            The Android app does all of this for you.
           </span>
           <em>Get it</em>
         </a>
@@ -44,11 +43,9 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
                 {note && <small>{note}</small>}
               </li>
             ))}
-            <li>Turn your sound up, put your phone where you plan to leave it, and ask {people} to call and message you
-              {chosen.length > 1 && ', one at a time'}.</li>
           </ol>
           <p class="fine">
-            Menu looks different? See{' '}
+            Looks different on your phone? See{' '}
             {SOURCES[phone].map(({ name, url }, index) => (
               <>
                 {index > 0 && ' or '}
@@ -68,13 +65,13 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
               onLeave();
             }}
           >
-            {chosen.length > 1 ? 'I heard each one' : 'I heard it'}
+            Start session
           </button>
         </>
       )}
       {!isSetUp(state) && (
         <button type="button" class="text center" onClick={onLeave}>
-          Skip for now
+          Start without this
         </button>
       )}
     </>

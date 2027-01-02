@@ -202,13 +202,13 @@ export function App() {
   useEffect(() => bridge?.tint(...BARS[scene][nav ? 1 : 0]), [scene, nav]);
 
   return (
-    <div class="page" data-scene={scene}>
+    <div class="page" data-scene={scene} data-tabs={nav}>
       <header>
         <div>
-          <a class="brand" href="#">
+          <span class="brand">
             <Logo />
             Just in Case
-          </a>
+          </span>
           {!inSession && !welcome && (
             <nav aria-label="Main">
               {TABS.map(({ view: target, icon, label }) => (
@@ -231,7 +231,7 @@ export function App() {
       <main>
         {!saved && (
           <p class="notice" role="alert">
-            Your browser isn’t saving this. Leave private browsing to keep your history.
+            Your browser isn’t saving your history. Try leaving private browsing.
           </p>
         )}
         {body}
@@ -240,15 +240,15 @@ export function App() {
             <div class="scan">
               <img src="./open-on-phone.svg" alt="" width="112" height="112" />
               <p>
-                <strong>Any phone</strong>
-                Point your camera here to open Just in Case on it.
+                <strong>Scan the QR code</strong>
+                Open Just in Case on your phone.
               </p>
             </div>
             <div class="scan">
               <img src="./get-android.svg" alt="" width="112" height="112" />
               <p>
                 <strong>Android app</strong>
-                Scan to install it, or <a href="#android">download it here</a>.
+                Scan the QR code or <a href="#android">download it</a>.
               </p>
             </div>
           </aside>

@@ -6,18 +6,22 @@ import { bridge } from './phone';
 import { Title } from './Title';
 import { byActivity, comparison, length, whoNeeded, type Session } from './state';
 
-const day = (time: number) =>
-  new Date(time).toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+const date = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const day = (time: number) => date.format(time);
+
+// Long lists are slow to draw on older phones.
+const PAGE = 30;
 
 export function History({ state, update, onDelete }: Screen & { onDelete: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [removed, setRemoved] = useState<Session>();
+  const [shown, setShown] = useState(PAGE);
   const { sessions } = state;
   const needed = sessions.filter((session) => session.needed).length;
   const groups = new Set(sessions.map((session) => JSON.stringify(session.people)));
@@ -57,9 +61,9 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
     return (
       <>
         <Title>How often can it wait?</Title>
-        <p class="lead">Put your phone away once, and your answer starts here.</p>
+        <p class="lead">Finish your first session to find out.</p>
         <a class="main" href="#">
-          Put my phone away
+          Start a session
         </a>
         {undo}
       </>
@@ -75,9 +79,9 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
       {compared && <p class="lead">{compared}</p>}
 
       <section class="card">
-        <h2>Your sessions</h2>
+        <h2>Sessions</h2>
         <ul class="rows">
-          {[...sessions].reverse().map((session) => (
+          {[...sessions].reverse().slice(0, shown).map((session) => (
             <li key={session.start}>
               <Icon name={session.activity} />
               <div>
@@ -105,26 +109,31 @@ export function History({ state, update, onDelete }: Screen & { onDelete: () => 
             </li>
           ))}
         </ul>
+        {sessions.length > shown && (
+          <button type="button" class="text center" onClick={() => setShown(shown + PAGE)}>
+            Show older sessions
+          </button>
+        )}
       </section>
 
       <section class="data">
-        <p>Your history lives only {bridge ? 'on this phone' : 'in this browser'}. Delete it and it’s gone for good.</p>
+        <p>{deleting ? 'Delete all your sessions? You can’t undo this.' : `Saved only ${bridge ? 'on this phone' : 'in this browser'}.`}</p>
         {deleting ? (
-          <div class="pair" role="group" aria-label="Delete everything?">
+          <div class="pair" role="group" aria-label="Delete history?">
             <button type="button" class="outline" ref={(button) => button?.focus()} onClick={() => setDeleting(false)}>
-              Keep it
+              Cancel
             </button>
             <button type="button" class="danger" onClick={onDelete}>
-              Yes, delete it all
+              Delete
             </button>
           </div>
         ) : (
           <div class="pair">
             <button type="button" class="outline" onClick={download}>
-              Save a copy
+              Export
             </button>
             <button type="button" class="outline" onClick={() => setDeleting(true)}>
-              Delete everything
+              Delete history
             </button>
           </div>
         )}

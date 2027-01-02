@@ -1,4 +1,4 @@
-import { bridge } from './phone';
+import { allowed, bridge, readStatus } from './phone';
 
 export type Why = 'person' | 'habit' | 'needed';
 export type Phone = 'iphone' | 'pixel' | 'galaxy';
@@ -32,7 +32,7 @@ export interface State {
   // Empty when they chose no one, and missing until they choose.
   people?: string[];
   phone?: Phone;
-  // The phone and people last tested, for calls and messages, so a change asks for setup again.
+  // The phone and people last set up, for calls and messages, so a change asks for setup again.
   tested?: string;
   active?: Active;
   sessions: Session[];
@@ -84,10 +84,10 @@ export function clear(): State {
   return EMPTY;
 }
 
-export const setupKey = (phone: Phone | 'android', people: string[]) => JSON.stringify([phone, 'messages', ...[...people].sort()]);
+export const setupKey = (phone: Phone, people: string[]) => JSON.stringify([phone, 'messages', ...[...people].sort()]);
 export const isSetUp = ({ phone, people, tested }: State) => {
-  const device = bridge ? 'android' : phone;
-  return !!device && !!people?.length && tested === setupKey(device, people);
+  if (bridge) return allowed(readStatus());
+  return !!phone && !!people?.length && tested === setupKey(phone, people);
 };
 
 export function length(ms: number): string {
@@ -140,5 +140,5 @@ export function comparison(rows: Row[]): string | undefined {
   if (ready.length < 2) return;
   const say = ({ activity, sessions, wentBack }: Row) =>
     `${wentBack} of ${sessions} times ${DURING[activity] ?? `during “${activity}”`}`;
-  return `You went back just to check ${say(ready[0])}, and ${say(ready[ready.length - 1])}.`;
+  return `You picked up your phone just to check ${say(ready[0])}, and ${say(ready[ready.length - 1])}.`;
 }

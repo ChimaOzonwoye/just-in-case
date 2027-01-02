@@ -35,6 +35,8 @@ function offlineWorker() {
 }
 
 export default defineConfig({
+  // Older Android phones can have a web engine from 2020.
+  build: { target: ['chrome83', 'safari15'] },
   // Relative paths let the same build run at a domain root or in a subfolder.
   base: './',
   plugins: [offlineWorker()],

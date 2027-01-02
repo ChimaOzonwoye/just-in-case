@@ -7,6 +7,8 @@ interface Bridge {
   allow(what: Permission | 'unlock'): void;
   pick(): void;
   add(name: string): void;
+  // Plays the sound a chosen person's message makes.
+  hear(): void;
   start(people: string, activity: string): void;
   stop(): void;
   report(): string;
@@ -28,7 +30,7 @@ export interface Status {
   quiet: boolean;
   // Another setting silences everything, even alarms.
   muted: boolean;
-  // What the phone refused to do, for reporting.
+  // Why Do Not Disturb did not turn on.
   problem: string | null;
 }
 

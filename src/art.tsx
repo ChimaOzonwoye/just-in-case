@@ -82,10 +82,10 @@ export const Logo = () => (
 export function PhoneUp({ people, ready }: { people?: string[]; ready: boolean }) {
   const [name, note] =
     people === undefined
-      ? ['No one yet', 'Choose below']
+      ? ['Who matters?', 'Pick below']
       : people.length
-        ? [people.length > 1 ? `${people.length} people` : people[0], ready ? 'can reach you' : 'not set up yet']
-        : ['All quiet', 'for everyone'];
+        ? [people.length > 1 ? `${people.length} people` : people[0], ready ? 'can reach you' : 'one step left']
+        : ['All quiet', 'no one gets through'];
   return (
     <div class="phone up" aria-hidden="true">
       <i class="speaker" />
