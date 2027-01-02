@@ -49,7 +49,7 @@ The app is then in `android/app/build/outputs/apk/release`. The website offers t
 
 People keep their phones close while studying, at work, and at gatherings with family and friends. The reason sounds responsible: someone might need something. Often, that reason covers for a habit.
 
-- One study analyzed 1,130 phone interactions recorded by 34 people and found that 89% were started by the user, not by a notification [1]. Other research describes phone checking as a habit [2].
+- One study analyzed 1,130 phone interactions recorded by 34 of its 37 participants and found that 89% were started by the user, not by a notification [1].
 - Silence alone may not fix it. In one study of 138 iPhone users, people checked more often when their phones were silent [4].
 - Distance helps. In one experiment with 22 workers, people checked their phones far less when the phone was out of reach [5].
 
