@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Just in Case</string>
-    <string name="channel">Session running</string>
-    <string name="quiet_title">%s: your phone is quiet</string>
-    <string name="quiet_text">Tap to finish and turn sounds back on.</string>
+    <string name="channel">Sessions</string>
+    <string name="quiet_title">Your phone can be put down now</string>
+    <string name="quiet_text">%s. Tap to end your session.</string>
 </resources>
