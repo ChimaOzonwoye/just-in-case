@@ -2,7 +2,7 @@
 
 https://chimaozonwoye.github.io/just-in-case/
 
-**TL;DR:** Leave your phone in another room and still hear the people who matter. Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. It helps you let only their calls through, gets the phone out of reach, and shows you how often they really needed you.
+**TL;DR:** Leave your phone in another room and still hear the people who matter. Just in Case is a web app, with a version for Android phones, for anyone who keeps their phone close "just in case" someone needs them. It helps you let only their calls through, gets the phone out of reach, and shows you how often they really needed you.
 
 **Status:** working, and still being tested. The automated tests run in a browser, not on real phones.
 
@@ -17,6 +17,10 @@ https://chimaozonwoye.github.io/just-in-case/
 To keep it like an app, tap Share, then Add to Home Screen in Safari, or Install app in your Android browser's menu. On iPhone the installed app starts fresh.
 
 ## Android app
+
+**[Download it for Android](https://chimaozonwoye.github.io/just-in-case/#android)**, or scan this with your phone's camera:
+
+<img src="public/get-android.svg" alt="QR code that opens the Android download page" width="160" />
 
 The web app shows you how to set up your phone. The Android app, in the `android` folder, does it for you. It shows the same screens, and it also:
 
@@ -36,7 +40,7 @@ cd android
 ./gradlew assembleRelease
 ```
 
-The app is then in `android/app/build/outputs/apk/release`.
+The app is then in `android/app/build/outputs/apk/release`. The website offers the copy in `public/just-in-case.apk`.
 
 **Status:** it builds and its automated tests pass. It has not been tried on a real phone yet.
 
