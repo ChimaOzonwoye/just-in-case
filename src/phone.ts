@@ -4,8 +4,9 @@ import { useEffect, useState } from 'preact/hooks';
 // the app falls back to showing people how to set up their phone themselves.
 interface Bridge {
   status(): string;
-  allow(what: Permission): void;
+  allow(what: Permission | 'unlock'): void;
   pick(): void;
+  add(name: string): void;
   start(people: string, activity: string): void;
   stop(): void;
   report(): string;
@@ -14,24 +15,27 @@ interface Bridge {
   tint(top: string, bottom: string): void;
 }
 
-export type Permission = 'dnd' | 'contacts' | 'calls';
+export type Permission = 'dnd' | 'contacts' | 'notifications';
 
 export interface Status {
   dnd: boolean;
   contacts: boolean;
-  calls: boolean;
-  // The names picked from the phone's contacts.
+  notifications: boolean;
+  // Everyone added, from contacts or by username.
   people: string[];
   // A session is running, and the phone confirms it is quiet.
   active: boolean;
   quiet: boolean;
-  // Chosen people another Do Not Disturb setting would still block.
-  blocked: string[];
+  // Another setting silences everything, even alarms.
+  muted: boolean;
+  // What the phone refused to do, for reporting.
+  problem: string | null;
 }
 
 export interface Report {
-  // Chosen people who called, one entry per call.
+  // Chosen people who called or wrote, one entry each time.
   rang: string[];
+  wrote: string[];
   silenced: number;
   unlocks: number;
 }
@@ -40,7 +44,7 @@ export const bridge = (window as { JustInCase?: Bridge }).JustInCase;
 
 export const readStatus = (): Status => JSON.parse(bridge!.status());
 export const readReport = (): Report | undefined => bridge && JSON.parse(bridge.report());
-export const allowed = ({ dnd, contacts, calls }: Status) => dnd && contacts && calls;
+export const allowed = ({ dnd, contacts, notifications }: Status) => dnd && contacts && notifications;
 
 // Android says when something changed: a permission, a picked person, a call.
 export function usePhone() {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 
 const MINUTE = 60_000;
-const READY = { people: ['Mom'], phone: 'galaxy', tested: JSON.stringify(['galaxy', 'Mom']) };
+const READY = { people: ['Mom'], phone: 'galaxy', tested: JSON.stringify(['galaxy', 'messages', 'Mom']) };
 const START = new Date('2027-01-04T16:10:00').getTime();
 const tap = (page, name) => page.getByRole('button', { name, exact: true }).click();
 const choose = (page, name) => page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
@@ -44,28 +44,28 @@ test('first visit: one setup, then a phone that is out of reach', async ({ page 
   await expect(heading(page, 'Answer now, or can it wait?')).toBeVisible();
   await tap(page, 'Try it now');
   await expect(heading(page, 'What are you making time for?')).toBeFocused();
-  await tap(page, 'Choose who you’d get up for');
+  await tap(page, 'Choose who can reach you');
   await tap(page, 'Mom');
   await tap(page, 'Done');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Mom')).toBeFocused();
   await tap(page, 'Samsung Galaxy');
-  await tap(page, 'I heard it ring');
-  await expect(heading(page, 'Now leave it in another room')).toBeFocused();
-  await expect(page.getByText('Turn on Do Not Disturb. Only calls from Mom get through.')).toBeVisible();
+  await tap(page, 'I heard it');
+  await expect(heading(page, 'Now put your phone away')).toBeFocused();
+  await expect(page.getByText('Turn on Do Not Disturb. Only Mom can get through.')).toBeVisible();
   await page.reload();
-  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
 });
 
 test('after setup it takes one tap', async ({ page }) => {
   await open(page, READY);
   await tap(page, 'Put my phone away');
-  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
 });
 
 test('a different person asks for setup again, and it can be skipped', async ({ page }) => {
   await open(page, READY);
-  await choose(page, 'Who you’d get up for');
+  await choose(page, 'Who can reach you');
   await tap(page, 'Someone else');
   await page.getByLabel('Their name').fill('Ada');
   await tap(page, 'Add');
@@ -74,14 +74,14 @@ test('a different person asks for setup again, and it can be skipped', async ({ 
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Ada')).toBeVisible();
   await tap(page, 'Skip for now');
-  await expect(page.getByText('Only calls from')).toHaveCount(0);
+  await expect(page.getByText('can get through')).toHaveCount(0);
   await tap(page, 'I’m done');
   await expect(heading(page, 'Did Ada need you?')).toBeVisible();
 });
 
 test('several people can get through', async ({ page }) => {
   await open(page, READY);
-  await choose(page, 'Who you’d get up for');
+  await choose(page, 'Who can reach you');
   await tap(page, 'Dad');
   await tap(page, 'Partner');
   await tap(page, 'Done');
@@ -96,12 +96,11 @@ test('several people can get through', async ({ page }) => {
   expect(spills).toBe(false);
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Mom, Dad, and your partner')).toBeVisible();
-  await expect(page.locator('.steps')).toContainText('ask Mom, Dad, and your partner to call, one at a time.');
+  await expect(page.locator('.steps')).toContainText('ask Mom, Dad, and your partner to call and message you, one at a time.');
   await tap(page, 'iPhone');
-  await expect(page.locator('.steps')).toContainText('pick Mom, tap Edit');
-  await expect(page.locator('.steps')).toContainText('Do the same for Dad and your partner.');
-  await tap(page, 'I heard each one ring');
-  await expect(page.getByText('Only calls from Mom, Dad, and your partner get through.')).toBeVisible();
+  await expect(page.locator('.steps')).toContainText('and add Mom, Dad, and your partner.');
+  await tap(page, 'I heard each one');
+  await expect(page.getByText('Only Mom, Dad, and your partner can get through.')).toBeVisible();
   await away(page, 20);
   await choose(page, 'Just checking');
   await tap(page, 'I’m done');
@@ -111,16 +110,16 @@ test('several people can get through', async ({ page }) => {
 });
 
 test('choosing the same people in another order does not ask for setup again', async ({ page }) => {
-  await open(page, { ...READY, people: ['Mom', 'Dad'], tested: JSON.stringify(['galaxy', 'Dad', 'Mom']) });
-  await choose(page, 'Who you’d get up for');
+  await open(page, { ...READY, people: ['Mom', 'Dad'], tested: JSON.stringify(['galaxy', 'messages', 'Dad', 'Mom']) });
+  await choose(page, 'Who can reach you');
   await tap(page, 'Mom');
   await tap(page, 'Mom');
   await tap(page, 'Done');
   await tap(page, 'Put my phone away');
-  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
 });
 
-test('keeps the person, setup, and history saved by the last version', async ({ page }) => {
+test('keeps the person and history saved by the last version', async ({ page }) => {
   const old = { ...session('Work', [], true), person: 'Mom', people: undefined };
   await open(page, { ...READY, version: 2, people: undefined, person: 'Mom', sessions: [old, { ...old, start: old.start + 1, person: '' }] });
   await tab(page, 'History');
@@ -128,16 +127,22 @@ test('keeps the person, setup, and history saved by the last version', async ({ 
   await expect(page.getByText('Mom needed you.')).toBeVisible();
   await tab(page, 'Start');
   await tap(page, 'Put my phone away');
-  await expect(page.getByText('Only calls from Mom get through.')).toBeVisible();
+  await expect(page.getByText('Only Mom can get through.')).toBeVisible();
+});
+
+test('asks for setup again when the last test covered calls but not messages', async ({ page }) => {
+  await open(page, { ...READY, tested: JSON.stringify(['galaxy', 'Mom']) });
+  await tap(page, 'Put my phone away');
+  await expect(heading(page, 'Make sure you hear Mom')).toBeVisible();
 });
 
 test('no one: nothing to set up', async ({ page }) => {
   await open(page, {});
-  await tap(page, 'Choose who you’d get up for');
+  await tap(page, 'Choose who can reach you');
   await tap(page, 'No one');
   await tap(page, 'Done');
   await tap(page, 'Put my phone away');
-  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
   await expect(page.getByText('ringer')).toHaveCount(0);
   await tap(page, 'I’m done');
   await expect(heading(page, 'Did anyone need you?')).toBeVisible();
@@ -152,7 +157,7 @@ test('asks what brought them back, and answers the question at the end', async (
   await expect(heading(page, 'What brought you back?')).toBeFocused();
   await expect(page.getByText('You left your phone alone for 20 minutes.')).toBeVisible();
   await choose(page, 'Just checking');
-  await expect(heading(page, 'Now leave it there again')).toBeFocused();
+  await expect(heading(page, 'Now put it away again')).toBeFocused();
   await away(page, 10);
   await choose(page, 'I needed my phone');
   await away(page, 35);
@@ -191,7 +196,7 @@ test('ignores a screen that goes dark for a moment', async ({ page }) => {
   await show(page, 'hidden');
   await page.clock.fastForward(2000);
   await show(page, 'visible');
-  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
   await expect.poll(async () => (await stored(page)).active.leftAt).toBeUndefined();
 });
 
@@ -259,7 +264,7 @@ test('saves a copy and deletes everything', async ({ page }) => {
 
 test('the person sheet takes focus, closes without changing anything, and links to setup', async ({ page }) => {
   await open(page, READY);
-  const row = page.getByRole('button', { name: /^Who you’d get up for/ });
+  const row = page.getByRole('button', { name: /^Who can reach you/ });
   for (const close of [() => page.keyboard.press('Escape'), () => tap(page, 'Close'), () => page.mouse.click(20, 20)]) {
     await row.click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -309,11 +314,11 @@ test('the phone’s back button moves between screens', async ({ page }) => {
 });
 
 for (const [phone, expected] of [
-  ['iPhone', ['leave the list empty', 'pick Mom, tap Edit, then Ringtone', 'tap “Just in Case” to turn it on']],
-  ['Google Pixel', ['Create your own mode', 'Allow calls from Mom, and messages from no one', 'then “Just in Case” to turn it on']],
-  ['Samsung Galaxy', ['search for Do Not Disturb', 'Allow calls from Mom, and messages from no one', 'tap Do Not Disturb to turn it on']],
+  ['iPhone', ['Allow Notifications From, and add Mom', 'tap “Just in Case” to turn it on']],
+  ['Google Pixel', ['Create your own mode', 'Allow calls and messages from Mom', 'then “Just in Case” to turn it on']],
+  ['Samsung Galaxy', ['search for Do Not Disturb', 'Allow calls and messages from Mom', 'tap Do Not Disturb to turn it on']],
 ]) {
-  test(`${phone} steps let only their calls through`, async ({ page }) => {
+  test(`${phone} steps let only their calls and messages through`, async ({ page }) => {
     await open(page, { people: ['Mom'] });
     await tap(page, 'Put my phone away');
     await tap(page, phone);
@@ -359,11 +364,11 @@ test('says so when nothing can be saved', async ({ page }) => {
   await open(page);
   await tap(page, 'Try it now');
   await expect(page.getByRole('alert')).toContainText('isn’t saving this');
-  await tap(page, 'Choose who you’d get up for');
+  await tap(page, 'Choose who can reach you');
   await tap(page, 'No one');
   await tap(page, 'Done');
   await tap(page, 'Put my phone away');
-  await expect(heading(page, 'Now leave it in another room')).toBeVisible();
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
 });
 
 test('works offline and contacts no other site', async ({ page, context, baseURL }) => {
@@ -383,8 +388,8 @@ test('works offline and contacts no other site', async ({ page, context, baseURL
 // Stands in for the Android app, which offers the page these same calls.
 async function android(page, given = {}) {
   await page.addInitScript((start) => {
-    const status = { dnd: true, contacts: true, calls: true, people: ['Mom'], active: false, quiet: false, blocked: [], ...start };
-    const fresh = { rang: [], silenced: 0, unlocks: 0 };
+    const status = { dnd: true, contacts: true, notifications: true, people: ['Mom'], active: false, quiet: false, muted: false, problem: null, ...start };
+    const fresh = { rang: [], wrote: [], silenced: 0, unlocks: 0 };
     window.fake = { status, report: fresh, log: [] };
     fake.set = (change, report) => {
       Object.assign(status, change);
@@ -395,6 +400,7 @@ async function android(page, given = {}) {
       status: () => JSON.stringify(status),
       report: () => JSON.stringify(fake.report),
       allow: (what) => fake.set({ [what]: true }),
+      add: (name) => fake.set({ people: [...status.people, name] }),
       pick: () => fake.set({ people: [...status.people, 'Ada'] }),
       start: (people, activity) => {
         fake.log.push(`start ${people} ${activity}`);
@@ -413,28 +419,28 @@ async function android(page, given = {}) {
 }
 const fake = (page, change, report) => page.evaluate(([a, b]) => window.fake.set(a, b), [change, report]);
 const log = (page) => page.evaluate(() => window.fake.log);
-const ANDROID = { people: ['Mom'], tested: JSON.stringify(['android', 'Mom']) };
+const ANDROID = { people: ['Mom'], tested: JSON.stringify(['android', 'messages', 'Mom']) };
 
 test('android: allows, tests with a real call, then turns everything on itself', async ({ page }) => {
-  await android(page, { dnd: false, contacts: false, calls: false, people: [] });
+  await android(page, { dnd: false, contacts: false, notifications: false, people: [] });
   await open(page, {});
-  await tap(page, 'Choose who you’d get up for');
+  await tap(page, 'Choose who can reach you');
   await expect(page.getByRole('button', { name: 'Mom' })).toHaveCount(0);
   await tap(page, 'Add from contacts');
   await expect(page.getByRole('button', { name: 'Ada', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await tap(page, 'Done');
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Ada')).toBeVisible();
-  for (const what of ['Know who is calling', 'Keep other calls quiet', 'Silence everything else']) {
+  for (const what of ['Recognize their calls', 'Recognize their messages', 'Silence everything else']) {
     await tap(page, `Allow: ${what}`);
   }
   await tap(page, 'Start the test');
-  await expect(page.getByText('Waiting for Ada to call.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'I heard it ring' })).toBeDisabled();
+  await expect(page.getByText('Waiting for Ada to call or message.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'I heard it' })).toBeDisabled();
   await fake(page, {}, { rang: ['Ada'] });
-  await expect(page.getByText('Ada called. Did you hear it?')).toBeVisible();
-  await tap(page, 'I heard it ring');
-  await expect(page.getByText('Only calls from Ada ring.')).toBeVisible();
+  await expect(page.getByText('Ada got through. Did you hear it?')).toBeVisible();
+  await tap(page, 'I heard it');
+  await expect(page.getByText('You’ll still hear calls and messages from Ada.')).toBeVisible();
   expect(await log(page)).toEqual(['start ["Ada"] Test', 'start ["Ada"] Studying']);
 });
 
@@ -442,13 +448,13 @@ test('android: reports what happened and puts the phone back', async ({ page }) 
   await android(page);
   await open(page, ANDROID);
   await tap(page, 'Put my phone away');
-  await expect(page.getByText('Do Not Disturb is on and the ringer is up.')).toBeVisible();
+  await expect(page.getByText('Do Not Disturb is on.')).toBeVisible();
   await expect(page.getByText('Turn on')).toHaveCount(0);
   await fake(page, {}, { rang: [], silenced: 2, unlocks: 4 });
   await away(page, 30);
   await choose(page, 'Just checking');
   await tap(page, 'I’m done');
-  await expect(page.getByText('No calls from Mom. 2 other calls stayed quiet. Check your messages first.')).toBeVisible();
+  await expect(page.getByText('Nothing from Mom. 2 other calls stayed quiet. Check your calls and messages first.')).toBeVisible();
   await choose(page, 'No');
   await expect(page.getByText('You also unlocked your phone twice without coming here.')).toBeVisible();
   await expect(page.getByText('Your phone is back to how it was.')).toBeVisible();
@@ -456,14 +462,14 @@ test('android: reports what happened and puts the phone back', async ({ page }) 
   expect((await stored(page)).sessions[0]).toMatchObject({ silenced: 2, unlocks: 4 });
 });
 
-test('android: says so when another setting blocks someone, or access is missing', async ({ page }) => {
+test('android: says so when the phone is fully silent, or access is missing', async ({ page }) => {
   await android(page);
   await open(page, ANDROID);
   await tap(page, 'Put my phone away');
-  await fake(page, { blocked: ['Mom'] });
-  await expect(page.getByText('another setting on your phone blocks Mom')).toBeVisible();
-  await fake(page, { blocked: [], calls: false });
-  await expect(page.getByText('Anyone in your contacts can ring.')).toBeVisible();
+  await fake(page, { muted: true });
+  await expect(page.getByText('Your phone is set to total silence')).toBeVisible();
+  await fake(page, { muted: false, notifications: false });
+  await expect(page.getByText('You’ll still hear phone calls from Mom.')).toBeVisible();
   await fake(page, { quiet: false });
   await expect(page.getByText('Turn on Do Not Disturb.')).toBeVisible();
 });
@@ -476,19 +482,60 @@ test('android: deleting everything also forgets the picked contacts', async ({ p
   await tap(page, 'Delete everything');
   await tap(page, 'Yes, delete it all');
   await tap(page, 'Try it now');
-  await tap(page, 'Choose who you’d get up for');
+  await tap(page, 'Choose who can reach you');
   await expect(page.getByRole('button', { name: 'Mom' })).toHaveCount(0);
 });
 
+test('android: adds someone by username, and hears their message', async ({ page }) => {
+  await android(page);
+  await open(page, {});
+  await tap(page, 'Choose who can reach you');
+  await tap(page, 'Add by username');
+  await page.getByLabel('Name or username, as it shows on their messages').fill('@ada.codes');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: '@ada.codes', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await tap(page, 'Done');
+  await tap(page, 'Put my phone away');
+  await tap(page, 'Start the test');
+  await fake(page, {}, { wrote: ['@ada.codes'] });
+  await expect(page.getByText('@ada.codes got through. Did you hear it?')).toBeVisible();
+  await tap(page, 'I heard it');
+  await fake(page, {}, { wrote: ['@ada.codes'] });
+  await away(page, 30);
+  await tap(page, 'I’m done');
+  await expect(page.getByText('@ada.codes sent a message.')).toBeVisible();
+});
+
+test('android: helps when Android holds back notification access', async ({ page }) => {
+  await android(page, { notifications: false });
+  await open(page, { people: ['Mom'] });
+  await tap(page, 'Put my phone away');
+  await expect(page.getByText('Allow restricted settings')).toHaveCount(0);
+  await page.evaluate(() => (window.JustInCase.allow = (what) => window.fake.log.push(what)));
+  await tap(page, 'Allow: Recognize their messages');
+  await expect(page.getByText('Allow restricted settings')).toBeVisible();
+  await tap(page, 'Open app settings');
+  expect((await log(page)).slice(-2)).toEqual(['notifications', 'unlock']);
+});
+
+test('android: shows a phone problem, and the buttons still work', async ({ page }) => {
+  await android(page, { problem: 'rule: IllegalArgumentException' });
+  await open(page, { people: ['Mom'] });
+  await tap(page, 'Put my phone away');
+  await expect(page.getByText('Your phone reported a problem: rule')).toBeVisible();
+  await tap(page, 'Skip for now');
+  await expect(heading(page, 'Now put your phone away')).toBeVisible();
+});
+
 test('android: every screen fits a small phone', async ({ page }) => {
-  await android(page, { dnd: false, contacts: false, calls: false });
+  await android(page, { dnd: false, contacts: false, notifications: false });
   await page.setViewportSize({ width: 320, height: 640 });
   await open(page, { people: ['Mom'] });
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await tap(page, 'Put my phone away');
   await expect(heading(page, 'Make sure you hear Mom')).toBeVisible();
   await fits();
-  await fake(page, { dnd: true, contacts: true, calls: true });
+  await fake(page, { dnd: true, contacts: true, notifications: true });
   await fits();
   await tap(page, 'Start the test');
   await fits();
@@ -542,8 +589,8 @@ for (const width of [320, 390, 834, 1280]) {
       await tap(page, phone);
       await check(`Make sure you hear ${long}, Mom, Dad, and your partner`);
     }
-    await tap(page, 'I heard each one ring');
-    await check('Now leave it in another room');
+    await tap(page, 'I heard each one');
+    await check('Now put your phone away');
     await away(page, 200);
     await check('What brought you back?');
     await tap(page, 'I was done a while ago');

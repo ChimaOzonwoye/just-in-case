@@ -11,6 +11,7 @@ const ICONS = {
   close: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   add: 'M12 5v14M5 12h14',
+  at: 'M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM15.5 8.5v4.7a2.5 2.5 0 0 0 5 0V12A8.5 8.5 0 1 0 17 18.9',
   quiet: 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
   call: 'M6 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5.5a2 2 0 0 1 2-2z',
   back: 'M15 5l-7 7 7 7',
@@ -81,9 +82,9 @@ export const Logo = () => (
 export function PhoneUp({ people, ready }: { people?: string[]; ready: boolean }) {
   const [name, note] =
     people === undefined
-      ? ['Who can ring?', 'Choose below']
+      ? ['No one yet', 'Choose below']
       : people.length
-        ? [people.length > 1 ? `${people.length} people` : people[0], ready ? 'can ring' : 'not set up yet']
+        ? [people.length > 1 ? `${people.length} people` : people[0], ready ? 'can reach you' : 'not set up yet']
         : ['All quiet', 'for everyone'];
   return (
     <div class="phone up" aria-hidden="true">

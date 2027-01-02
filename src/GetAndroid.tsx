@@ -13,7 +13,7 @@ export function GetAndroid() {
         Back
       </a>
       <Title>Get the Android app</Title>
-      <p class="lead">It turns on Do Not Disturb for you, and lets only the people you choose ring.</p>
+      <p class="lead">It turns on Do Not Disturb for you. You still hear calls and messages from the people you choose, in any app.</p>
       {guessPhone() === 'iphone' ? (
         <p class="notice">This one is for Android phones only. On your iPhone, keep using Just in Case here.</p>
       ) : (
@@ -24,7 +24,7 @@ export function GetAndroid() {
           <ol class="how">
             <li>Open the downloaded file on your phone.</li>
             <li>If your phone asks, allow installs from your browser. It asks because the app isn’t on Google Play.</li>
-            <li>Open Just in Case and choose who can ring.</li>
+            <li>Open Just in Case and choose who can reach you.</li>
           </ol>
           <div class="scan">
             <img src="./get-android.svg" alt="" width="112" height="112" />
@@ -35,7 +35,7 @@ export function GetAndroid() {
           </div>
         </>
       )}
-      <p class="fine">This is a test version for Android 10 or newer. Make a test call before you rely on it.</p>
+      <p class="fine">This is a test version for Android 10 or newer. Run the test in the app before you rely on it.</p>
     </>
   );
 }

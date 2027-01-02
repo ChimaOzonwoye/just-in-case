@@ -9,15 +9,19 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.telephony.TelephonyManager
 
-/** Runs during a session to count unlocks, and shows that the phone is quiet. */
+/** Runs during a session to count unlocks and notice calls, and shows that the phone is quiet. */
 class SessionService : Service() {
     private val unlocked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = Store(context).addUnlock()
     }
 
+    private val calls = CallReceiver()
+
     override fun onCreate() {
         registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT))
+        registerReceiver(calls, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -26,7 +30,10 @@ class SessionService : Service() {
         return START_STICKY
     }
 
-    override fun onDestroy() = unregisterReceiver(unlocked)
+    override fun onDestroy() {
+        unregisterReceiver(unlocked)
+        unregisterReceiver(calls)
+    }
 
     override fun onBind(intent: Intent) = null
 
@@ -64,7 +71,7 @@ class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = Store(context)
         if (intent.action != Intent.ACTION_BOOT_COMPLETED || !store.active) return
-        Quiet(context).start(store.people.isNotEmpty())
-        SessionService.start(context)
+        Quiet(context).start()
+        attempt("service") { SessionService.start(context) }
     }
 }

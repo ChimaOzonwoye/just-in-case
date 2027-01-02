@@ -13,7 +13,7 @@ interface Source {
 
 // Menu names change with phone updates. When checking these steps again, read
 // every page listed here and then update the date.
-export const CHECKED = '2027-01-01';
+export const CHECKED = '2027-01-02';
 export const SOURCES: Record<Phone, Source[]> = {
   iphone: [
     { name: 'Apple: set up a Focus', url: 'https://support.apple.com/guide/iphone/set-up-a-focus-iphd6288a67f/ios' },
@@ -36,37 +36,33 @@ export interface SetupStep {
 // One mode covers every activity, so setup happens once.
 const MODE = 'Just in Case';
 
-// Only calls are let through. A ring carries to another room, and a text
-// would bring back the habit of looking.
+// Calls and messages both get in. Leaving either out would be a reason to look.
 const GUIDES: Record<Phone, (people: string[]) => SetupStep[]> = {
   iphone: (people) => [
     {
       text: `Open Settings, tap Focus, the plus sign, then Custom. Name it “${MODE}”, tap Next, then Customize Focus.`,
     },
-    { text: 'Tap People, then Allow Notifications From, and leave the list empty.' },
     {
-      text: `Open Contacts, pick ${inSentence(people.slice(0, 1))}, tap Edit, then Ringtone, and turn on Emergency Bypass.${
-        people.length > 1 ? ` Do the same for ${inSentence(people.slice(1))}.` : ''
-      }`,
-      note: 'Leave it off under Text Tone. Their calls will now always ring, even when your iPhone is silenced.',
+      text: `Tap People, then Allow Notifications From, and add ${inSentence(people)}.`,
+      note: 'This lets in their calls, and their messages in apps that support it.',
     },
     { text: `Open Control Center, tap Focus, then tap “${MODE}” to turn it on.` },
   ],
   pixel: (people) => [
     { text: `Open Settings, tap Modes, then Create your own mode. Name it “${MODE}” and tap Done.` },
     { text: 'Under Notification filters, tap People.' },
-    allowCalls(people),
+    allowBoth(people),
     { text: `Swipe down from the top of your screen, tap Modes, then “${MODE}” to turn it on.` },
   ],
   galaxy: (people) => [
     { text: 'Open Settings, search for Do Not Disturb, then tap Calls and messages.' },
-    allowCalls(people),
+    allowBoth(people),
     { text: 'Swipe down from the top of your screen and tap Do Not Disturb to turn it on.' },
   ],
 };
 
-const allowCalls = (people: string[]): SetupStep => ({
-  text: `Allow calls from ${inSentence(people)}, and messages from no one.`,
+const allowBoth = (people: string[]): SetupStep => ({
+  text: `Allow calls and messages from ${inSentence(people)}.`,
   note: 'If your phone offers only groups, such as starred or favorite contacts, add them to that group and choose it.',
 });
 

@@ -11,10 +11,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <div class="welcome">
       <IncomingCall />
       <Title>Answer now, or can it wait?</Title>
-      <p class="lead">Leave your phone in another room. If it’s someone who matters, you’ll hear it ring.</p>
+      <p class="lead">Put your phone away with peace of mind. If someone who matters reaches out, you’ll hear it.</p>
       <ol class="how">
-        <li>Choose who you’d get up for.</li>
-        <li>Put your phone out of reach, with the ringer up.</li>
+        <li>Choose who can reach you.</li>
+        <li>Put your phone away. Everyone else stays quiet.</li>
         <li>Come back later and see if they needed you.</li>
       </ol>
       <button type="button" class="main" onClick={onDone}>
@@ -82,6 +82,10 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
   }
 
   function add(name: string) {
+    if (bridge && !names.includes(name)) {
+      bridge.add(name);
+      return setNaming(false);
+    }
     setTyped([...typed, name]);
     if (!people?.includes(name)) toggle(name);
     setNaming(false);
@@ -109,14 +113,14 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
 
       {people === undefined ? (
         <button type="button" class="main" onClick={openPeople}>
-          Choose who you’d get up for
+          Choose who can reach you
         </button>
       ) : (
         <>
           <button type="button" class="row" onClick={openPeople}>
             <Avatars people={people} />
             <span>
-              <small>Who you’d get up for</small>
+              <small>Who can reach you</small>
               <strong>{people.join(', ') || 'No one'}</strong>
             </span>
             <em>Change</em>
@@ -136,9 +140,9 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
         )}
       </Sheet>
 
-      <Sheet title="Who would you get up for?" open={sheet === 'people'} onClose={() => setSheet(undefined)}>
+      <Sheet title="Who can reach you?" open={sheet === 'people'} onClose={() => setSheet(undefined)}>
         {naming ? (
-          <Own id="person" label="Their name" max={20} onAdd={add} />
+          <Own id="person" label={bridge ? 'Name or username, as it shows on their messages' : 'Their name'} max={bridge ? 40 : 20} onAdd={add} />
         ) : (
           <div class="list">
             {names.map((name) => (
@@ -148,11 +152,19 @@ export function Start({ state, update, onLeave }: Screen & { onLeave: () => void
                 <Icon name="check" />
               </button>
             ))}
-            <button type="button" onClick={() => (bridge ? bridge.pick() : setNaming(true))}>
+            {bridge && (
+              <button type="button" onClick={() => bridge!.pick()}>
+                <span class="avatar">
+                  <Icon name="add" />
+                </span>
+                Add from contacts
+              </button>
+            )}
+            <button type="button" onClick={() => setNaming(true)}>
               <span class="avatar">
-                <Icon name="add" />
+                <Icon name={bridge ? 'at' : 'add'} />
               </span>
-              {bridge ? 'Add from contacts' : 'Someone else'}
+              {bridge ? 'Add by username' : 'Someone else'}
             </button>
             <button type="button" aria-pressed={people?.length === 0} onClick={() => update({ people: [] })}>
               <Avatar person="" />

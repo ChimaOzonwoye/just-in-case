@@ -5,7 +5,7 @@ import { Title } from './Title';
 import { inSentence, isSetUp, setupKey, type Phone } from './state';
 
 // Shown once, on the way to the first session with anyone. Hearing the ring
-// is what makes it possible to leave the phone in another room.
+// is what makes it possible to put the phone away.
 export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void }) {
   const phone = state.phone ?? guessPhone();
   const chosen = state.people!;
@@ -18,7 +18,7 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
         Back
       </a>
       <Title>Make sure you hear {people}</Title>
-      <p class="lead">Do this once. After that, their calls ring and everything else stays quiet.</p>
+      <p class="lead">Do this once. After that, you hear them and everything else stays quiet.</p>
       <div class="choices" role="group" aria-label="Your phone">
         {(Object.keys(PHONES) as Phone[]).map((name) => (
           <button key={name} type="button" aria-pressed={name === phone} onClick={() => update({ phone: name })}>
@@ -44,7 +44,7 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
                 {note && <small>{note}</small>}
               </li>
             ))}
-            <li>Turn your ringer up, leave your phone in the other room, and ask {people} to call
+            <li>Turn your sound up, put your phone where you plan to leave it, and ask {people} to call and message you
               {chosen.length > 1 && ', one at a time'}.</li>
           </ol>
           <p class="fine">
@@ -68,7 +68,7 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
               onLeave();
             }}
           >
-            {chosen.length > 1 ? 'I heard each one ring' : 'I heard it ring'}
+            {chosen.length > 1 ? 'I heard each one' : 'I heard it'}
           </button>
         </>
       )}

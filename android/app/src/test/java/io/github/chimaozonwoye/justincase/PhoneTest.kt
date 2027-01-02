@@ -1,9 +1,13 @@
 package io.github.chimaozonwoye.justincase
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.service.notification.StatusBarNotification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -50,15 +54,17 @@ class PhoneTest {
         store.contacts = contacts
         store.begin(listOf("Mom"), "Studying")
         store.addCall("Mom")
-        store.addCall(null)
-        store.addCall(null)
+        store.addMessage("Mom")
+        store.addSilenced()
+        store.addSilenced()
         store.addUnlock()
         assertEquals(listOf("Mom"), store.rang)
+        assertEquals(listOf("Mom"), store.wrote)
         assertEquals(2, store.silenced)
         assertEquals(1, store.unlocks)
         assertEquals(contacts, Store(context).contacts)
         store.begin(emptyList(), "Work")
-        assertEquals(0, store.silenced + store.unlocks + store.rang.size)
+        assertEquals(0, store.silenced + store.unlocks + store.rang.size + store.wrote.size)
     }
 
     @Test
@@ -69,35 +75,103 @@ class PhoneTest {
     }
 
     @Test
-    fun `turns the ringer up, keeps one rule, and puts the phone back`() {
-        audio.setStreamVolume(AudioManager.STREAM_RING, 2, 0)
+    fun `keeps one rule and leaves the ringer alone`() {
         audio.ringerMode = AudioManager.RINGER_MODE_VIBRATE
         val quiet = Quiet(context)
-        quiet.start(true)
-        quiet.start(true)
-        assertEquals(AudioManager.RINGER_MODE_NORMAL, audio.ringerMode)
-        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_RING), audio.getStreamVolume(AudioManager.STREAM_RING))
+        assertNull(quiet.start())
+        assertNull(quiet.start())
         assertEquals(1, notifications.automaticZenRules.size)
         assertNotNull(notifications.getAutomaticZenRule(store.ruleId))
-        quiet.stop()
-        assertEquals(AudioManager.RINGER_MODE_VIBRATE, audio.ringerMode)
-        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_RING))
-    }
-
-    @Test
-    fun `leaves the ringer alone when no one can ring`() {
-        audio.ringerMode = AudioManager.RINGER_MODE_VIBRATE
-        Quiet(context).start(false)
+        assertNull(quiet.stop())
         assertEquals(AudioManager.RINGER_MODE_VIBRATE, audio.ringerMode)
     }
 
     @Test
     fun `does nothing without permission`() {
         shadowOf(notifications).setNotificationPolicyAccessGranted(false)
-        Quiet(context).start(true)
+        Quiet(context).start()
         Quiet(context).stop()
         assertNull(store.ruleId)
     }
+
+    private fun message(title: String, text: String = "Hi", change: Notification.Builder.() -> Unit = {}) =
+        Notification.Builder(context, "chat").setContentTitle(title).setContentText(text).apply(change).build()
+
+    private fun posted(notification: Notification, app: String = "chat.app") = StatusBarNotification(
+        app, app, 1, null, 1000, 1, 0, notification, android.os.Process.myUserHandle(), 0,
+    )
+
+    @Test
+    fun `finds the sender by the name an app shows`() {
+        val chosen = listOf("Ify", "@ada.codes", "Zoé")
+        assertEquals("Ify", message("Ify").sender(chosen))
+        assertEquals("Ify", message("ify \uD83D\uDC9C (3 messages)").sender(chosen))
+        assertEquals("@ada.codes", message("ada.codes").sender(chosen))
+        assertEquals("@ada.codes", message("Photos", "ada.codes: Hello").sender(chosen))
+        assertEquals("Zoé", message("Zoe").sender(chosen))
+        assertNull(message("Ify Fan Club").sender(chosen))
+        assertNull(message("Sam", "Did you see Ify?").sender(chosen))
+    }
+
+    @Test
+    fun `keeps group chats quiet`() {
+        for (marked in listOf(true, false)) {
+            val style = Notification.MessagingStyle(Person.Builder().setName("Me").build())
+                .setConversationTitle("Study group")
+                .setGroupConversation(marked)
+                .addMessage("Hi", 1, Person.Builder().setName("Ify").build())
+            assertNull(message("Study group") { setStyle(style) }.sender(listOf("Ify")))
+        }
+    }
+
+    @Test
+    fun `tells a ringing call from a message and from other notices`() {
+        val screen = PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val call = message("Ify") { setCategory(Notification.CATEGORY_CALL) }
+        val ringing = message("Ify") { setCategory(Notification.CATEGORY_CALL).setFullScreenIntent(screen, true) }
+        assertEquals(Kind.INCOMING_CALL, posted(ringing).kind())
+        assertEquals(Kind.OTHER, posted(call).kind())
+        assertEquals(Kind.OTHER, posted(message("Ify") { setCategory("missed_call") }).kind())
+        assertEquals(Kind.OTHER, posted(message("Ify") { setOngoing(true) }).kind())
+        assertEquals(Kind.MESSAGE, posted(message("Ify")).kind())
+    }
+
+    @Test
+    fun `counts each message once, and only during a session`() {
+        val listener = Robolectric.buildService(Listener::class.java).create().get()
+        listener.onNotificationPosted(posted(message("Ify")))
+        assertTrue(store.wrote.isEmpty())
+        store.begin(listOf("Ify"), "Studying")
+        listener.onNotificationPosted(posted(message("Ify")))
+        listener.onNotificationPosted(posted(message("Ify")))
+        listener.onNotificationPosted(posted(message("Sam"), "other.app"))
+        assertEquals(listOf("Ify"), store.wrote)
+        listener.onNotificationPosted(posted(message("Ify", "Are you there?")))
+        assertEquals(listOf("Ify", "Ify"), store.wrote)
+    }
+
+    @Test
+    fun `counts one call once when two notices arrive, and borrows the alarm volume`() {
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        store.begin(listOf("Ify"), "Studying")
+        Reached.call(context, null)
+        Reached.call(context, "Ify")
+        Reached.call(context, "Ify")
+        idle()
+        assertEquals(listOf("Ify"), store.rang)
+        assertEquals(0, store.silenced)
+        assertTrue(Alert.ringing)
+        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        Reached.callEnded(context, byPhone = true)
+        idle()
+        assertFalse(Alert.ringing)
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        Reached.call(context, null)
+        Reached.callEnded(context, byPhone = true)
+        assertEquals(1, store.silenced)
+    }
+
+    private fun idle() = shadowOf(android.os.Looper.getMainLooper()).idle()
 
     @Test
     fun `counts an unlock only while a session runs`() {

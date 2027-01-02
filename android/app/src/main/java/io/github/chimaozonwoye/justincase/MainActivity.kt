@@ -3,7 +3,7 @@ package io.github.chimaozonwoye.justincase
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.role.RoleManager
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -35,6 +36,9 @@ class MainActivity : Activity() {
     private lateinit var strip: View
     private var saving = ""
 
+    @Volatile
+    private var problem: String? = null
+
     // Android applies the rule a moment after it is asked to.
     @Volatile
     private var settledAt = 0L
@@ -44,7 +48,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         store = Store(this)
         quiet = Quiet(this)
-        open = WeakReference(this)
+        shown = WeakReference(this)
         web = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
@@ -100,8 +104,9 @@ class MainActivity : Activity() {
 
     private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    private val screensCalls: Boolean
-        get() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+    private val sees: Boolean
+        get() = getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(Listener.component(this))
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
         // Android stops showing the question after it is refused twice.
@@ -109,15 +114,23 @@ class MainActivity : Activity() {
         if (contacts >= 0 && results[contacts] != PackageManager.PERMISSION_GRANTED &&
             !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)
         ) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            startActivity(appSettings())
         } else if (code == PICK && granted(Manifest.permission.READ_CONTACTS)) {
             pickContact()
         }
         changed()
     }
 
+    private fun appSettings() =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+
+    // Not every phone has every settings screen, so this tries the next one.
+    private fun open(vararg screens: Intent) {
+        screens.firstOrNull { attempt("open") { startActivity(it) } == null }
+    }
+
     private fun askForContacts(code: Int) {
-        val wanted = mutableListOf(Manifest.permission.READ_CONTACTS)
+        val wanted = CALLERS.toMutableList()
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
         requestPermissions(wanted.toTypedArray(), code)
     }
@@ -150,29 +163,21 @@ class MainActivity : Activity() {
     /** What the page can ask for. Android calls these away from the main thread. */
     private inner class Bridge {
         @JavascriptInterface
-        fun status(): String {
-            val running = store.active && quiet.allowed && (quiet.on || SystemClock.elapsedRealtime() < settledAt)
-            val contacts = store.contacts
-            return JSONObject()
-                .put("dnd", quiet.allowed)
-                .put("contacts", granted(Manifest.permission.READ_CONTACTS))
-                .put("calls", screensCalls)
-                .put("people", JSONArray(contacts.keys.toList()))
-                .put("active", store.active)
-                .put("quiet", running)
-                .put(
-                    "blocked",
-                    JSONArray(
-                        if (running) store.people.filter { name -> contacts[name].orEmpty().none(quiet::lets) }
-                        else emptyList<String>(),
-                    ),
-                )
-                .toString()
-        }
+        fun status(): String = JSONObject()
+            .put("dnd", quiet.allowed)
+            .put("contacts", granted(Manifest.permission.READ_CONTACTS))
+            .put("notifications", sees)
+            .put("people", JSONArray(store.contacts.keys.toList()))
+            .put("active", store.active)
+            .put("quiet", store.active && quiet.allowed && (quiet.on || SystemClock.elapsedRealtime() < settledAt))
+            .put("muted", store.active && quiet.total)
+            .put("problem", problem ?: JSONObject.NULL)
+            .toString()
 
         @JavascriptInterface
         fun report(): String = JSONObject()
             .put("rang", JSONArray(store.rang))
+            .put("wrote", JSONArray(store.wrote))
             .put("silenced", store.silenced)
             .put("unlocks", store.unlocks)
             .toString()
@@ -181,12 +186,17 @@ class MainActivity : Activity() {
         fun allow(what: String) = runOnUiThread {
             when (what) {
                 "contacts" -> askForContacts(ALLOW)
-                "calls" -> @Suppress("DEPRECATION") startActivityForResult(
-                    getSystemService(RoleManager::class.java)
-                        .createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
-                    ALLOW,
+                "notifications" -> open(
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            Listener.component(this@MainActivity).flattenToString(),
+                        )
+                    } else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
                 )
-                "dnd" -> startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                "unlock" -> open(appSettings())
+                "dnd" -> open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             }
         }
 
@@ -197,19 +207,29 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun start(people: String, activity: String) {
-            val chosen = JSONArray(people).strings()
-            store.begin(chosen, activity)
-            quiet.start(chosen.isNotEmpty())
-            SessionService.start(this@MainActivity)
             settledAt = SystemClock.elapsedRealtime() + SETTLE
+            store.begin(JSONArray(people).strings(), activity)
+            Alert.restore(this@MainActivity)
+            problem = quiet.start()
+                ?: attempt("service") { SessionService.start(this@MainActivity) }
+                ?: if (sees && !Listener.connected) attempt("listener") {
+                    NotificationListenerService.requestRebind(Listener.component(this@MainActivity))
+                } else null
             web.postDelayed(::changed, SETTLE + 100)
         }
 
         @JavascriptInterface
         fun stop() {
             store.end()
-            quiet.stop()
-            SessionService.stop(this@MainActivity)
+            Alert.end(this@MainActivity)
+            problem = quiet.stop() ?: attempt("service") { SessionService.stop(this@MainActivity) }
+            changed()
+        }
+
+        /** Adds someone by the name an app shows for them. */
+        @JavascriptInterface
+        fun add(name: String) {
+            store.contacts += name to store.contacts[name].orEmpty()
             changed()
         }
 
@@ -264,6 +284,11 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private val CALLERS = listOf(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_CALL_LOG,
+        )
         private const val HOST = "justincase.localhost"
         private const val HOME = "https://$HOST/"
         private const val ALLOW = 1
@@ -280,11 +305,11 @@ class MainActivity : Activity() {
             "woff2" to "font/woff2",
             "webmanifest" to "application/manifest+json",
         )
-        private var open = WeakReference<MainActivity>(null)
+        private var shown = WeakReference<MainActivity>(null)
 
         /** Tells the page to look again after something changed on the phone. */
         fun changed() {
-            open.get()?.run {
+            shown.get()?.run {
                 runOnUiThread { web.evaluateJavascript("dispatchEvent(new Event('phone'))", null) }
             }
         }

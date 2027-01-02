@@ -32,7 +32,7 @@ export interface State {
   // Empty when they chose no one, and missing until they choose.
   people?: string[];
   phone?: Phone;
-  // The phone and people last tested, so a change asks for setup again.
+  // The phone and people last tested, for calls and messages, so a change asks for setup again.
   tested?: string;
   active?: Active;
   sessions: Session[];
@@ -84,7 +84,7 @@ export function clear(): State {
   return EMPTY;
 }
 
-export const setupKey = (phone: Phone | 'android', people: string[]) => JSON.stringify([phone, ...[...people].sort()]);
+export const setupKey = (phone: Phone | 'android', people: string[]) => JSON.stringify([phone, 'messages', ...[...people].sort()]);
 export const isSetUp = ({ phone, people, tested }: State) => {
   const device = bridge ? 'android' : phone;
   return !!device && !!people?.length && tested === setupKey(device, people);

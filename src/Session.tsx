@@ -59,7 +59,7 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
     return (
       <div class="ask" key="end">
         <Title>Did {inSentence(active.people, 'or')} need you?</Title>
-        <p class="lead">{phone && callsLine(phone.report, active.people)}Check your {!phone && 'calls and '}messages first.</p>
+        <p class="lead">{phone && `${reachedLine(phone.report, active.people)} `}Check your calls and messages first.</p>
         <div class="reasons">
           <button type="button" onClick={() => close(false, ending.end)}>
             <strong>No</strong>
@@ -111,19 +111,20 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
       <div class="stage">
         <PhoneDown />
       </div>
-      <Title>{active.trips.length ? 'Now leave it there again' : 'Now leave it in another room'}</Title>
+      <Title>{active.trips.length ? 'Now put it away again' : 'Now put your phone away'}</Title>
       <ol class="how">
         {phone?.status.quiet ? (
           <li>{quietLine(phone.status, active.people)}</li>
         ) : (
           <li>
             Turn on {quiet(state)}.
-            {!phone && isSetUp(state) && ` Only calls from ${inSentence(active.people)} get through.`}
+            {!phone && isSetUp(state) && ` Only ${inSentence(active.people)} can get through.`}
           </li>
         )}
-        <li>{active.people.length && !phone?.status.quiet ? 'Turn your ringer up and lock your phone.' : 'Lock your phone.'}</li>
-        <li>Put it somewhere you’d have to get up for.</li>
+        <li>{active.people.length && !phone?.status.quiet ? 'Turn your sound up and lock your phone.' : 'Lock your phone.'}</li>
+        <li>Put it out of reach.</li>
       </ol>
+      {phone?.status.problem && <p class="fine">Your phone reported a problem: {phone.status.problem}</p>}
       {(active.activity === 'Studying' || active.activity === 'Work') && (
         <p class="tip">On a laptop? Close the social tabs too.</p>
       )}
@@ -134,21 +135,20 @@ export function Running({ state, asking, onTrip, onFinished }: RunningProps) {
   );
 }
 
-function quietLine({ calls, contacts, blocked }: Status, people: string[]): string {
-  if (!people.length) return 'Do Not Disturb is on. No calls will ring.';
-  if (blocked.length) {
-    return `Do Not Disturb is on, but another setting on your phone blocks ${inSentence(blocked)}. Turn that one off.`;
-  }
-  if (!calls || !contacts) return 'Do Not Disturb is on and the ringer is up. Anyone in your contacts can ring.';
-  return `Do Not Disturb is on and the ringer is up. Only calls from ${inSentence(people)} ring.`;
+function quietLine({ notifications, muted }: Status, people: string[]): string {
+  if (muted) return 'Your phone is set to total silence, so nothing can sound. Turn that off in its sound settings.';
+  if (!people.length) return 'Do Not Disturb is on. Nothing will sound.';
+  const what = notifications ? 'calls and messages' : 'phone calls';
+  return `Do Not Disturb is on. You’ll still hear ${what} from ${inSentence(people)}.`;
 }
 
-function callsLine({ rang, silenced }: Report, people: string[]): string {
-  const quiet = silenced ? ` ${silenced} other ${silenced === 1 ? 'call' : 'calls'} stayed quiet.` : '';
-  if (!people.length) return quiet.trim() && `${quiet.trim()} `;
-  const names = [...new Set(rang)];
-  const called = names.length ? `${inSentence(names)} called.` : `No calls from ${inSentence(people, 'or')}.`;
-  return `${called[0].toUpperCase()}${called.slice(1)}${quiet} `;
+function reachedLine({ rang, wrote, silenced }: Report, people: string[]): string {
+  const lines = [];
+  if (rang.length) lines.push(`${inSentence([...new Set(rang)])} called.`);
+  if (wrote.length) lines.push(`${inSentence([...new Set(wrote)])} sent a message.`);
+  if (!lines.length && people.length) lines.push(`Nothing from ${inSentence(people, 'or')}.`);
+  if (silenced) lines.push(`${silenced} other ${silenced === 1 ? 'call' : 'calls'} stayed quiet.`);
+  return lines.join(' ');
 }
 
 // Each time they came back took one unlock, and so did finishing. Only what is
