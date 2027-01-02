@@ -2,17 +2,17 @@
 
 https://chimaozonwoye.github.io/just-in-case/
 
-**TL;DR:** Leave your phone in another room and still hear the one person who matters. Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. It helps you let one person's calls through, gets the phone out of reach, and shows you how often they really needed you.
+**TL;DR:** Leave your phone in another room and still hear the people who matter. Just in Case is a web app for anyone who keeps their phone close "just in case" someone needs them. It helps you let only their calls through, gets the phone out of reach, and shows you how often they really needed you.
 
 **Status:** working, and still being tested. The automated tests run in a browser, not on real phones.
 
 ## How to use
 
 1. Open the link on your phone. You do not need to install anything.
-2. Pick what you are making time for, and the one person you would get up for.
+2. Pick what you are making time for, and who you would get up for.
 3. The first time, follow the steps to let only their calls ring through Do Not Disturb, and ask them to call you. There are steps for iPhone, Google Pixel, and Samsung Galaxy.
 4. Turn on Do Not Disturb, leave the page open, lock your phone, and put it in another room.
-5. When you come back to the page, tap what brought you back. When you finish, say whether that person needed you.
+5. When you come back to the page, tap what brought you back. When you finish, say whether anyone you chose needed you.
 
 To keep it like an app, tap Share, then Add to Home Screen in Safari, or Install app in your Android browser's menu. On iPhone the installed app starts fresh.
 
