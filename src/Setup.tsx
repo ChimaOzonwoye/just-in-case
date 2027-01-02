@@ -26,6 +26,15 @@ export function Setup({ state, update, onLeave }: Screen & { onLeave: () => void
           </button>
         ))}
       </div>
+      {phone && phone !== 'iphone' && (
+        <a class="offer" href="#android">
+          <span>
+            <strong>Skip these steps</strong>
+            The Android app does them for you.
+          </span>
+          <em>Get it</em>
+        </a>
+      )}
       {phone && (
         <>
           <ol class="steps">

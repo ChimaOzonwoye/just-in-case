@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Logo } from './art';
 import { History } from './History';
+import { GetAndroid } from './GetAndroid';
 import { AndroidSetup } from './AndroidSetup';
 import { bridge, readStatus } from './phone';
 import { animate, type Move } from './motion';
@@ -47,6 +48,7 @@ interface Shown {
 function screenOf({ state, view, finished }: Shown) {
   if (state.active) return 'running';
   if (finished) return 'result';
+  if (!bridge && view === 'android') return 'android';
   if (!state.welcomed || view === 'how') return 'welcome';
   if (view === 'history') return 'history';
   return view === 'setup' && state.people?.length ? 'setup' : 'start';
@@ -106,7 +108,7 @@ export function App() {
       const from = screenOf(now.current);
       const view = currentView();
       const to = screenOf({ ...now.current, view });
-      const deeper = (screen: string) => screen === 'setup' || screen === 'welcome';
+      const deeper = (screen: string) => ['setup', 'welcome', 'android'].includes(screen);
       go({ view }, moved || from === to ? undefined : deeper(to) ? 'forward' : deeper(from) ? 'back' : 'fade');
       moved = false;
     };
@@ -175,6 +177,7 @@ export function App() {
         }}
       />
     );
+  else if (on === 'android') body = <GetAndroid />;
   else if (welcome) body = <Welcome onDone={() => update({ welcomed: true }, home(), 'forward')} />;
   else if (on === 'history')
     body = <History {...screen} onDelete={forget} />;
@@ -232,13 +235,22 @@ export function App() {
           </p>
         )}
         {body}
-        {!inSession && (
+        {!inSession && !bridge && on !== 'android' && (
           <aside class="desktop">
-            <img src="./open-on-phone.svg" alt="" width="112" height="112" />
-            <p>
-              <strong>Take it with you</strong>
-              Point your phone’s camera here to open Just in Case on it.
-            </p>
+            <div class="scan">
+              <img src="./open-on-phone.svg" alt="" width="112" height="112" />
+              <p>
+                <strong>Any phone</strong>
+                Point your camera here to open Just in Case on it.
+              </p>
+            </div>
+            <div class="scan">
+              <img src="./get-android.svg" alt="" width="112" height="112" />
+              <p>
+                <strong>Android app</strong>
+                Scan to install it, or <a href="#android">download it here</a>.
+              </p>
+            </div>
           </aside>
         )}
       </main>

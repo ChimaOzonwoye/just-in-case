@@ -108,25 +108,32 @@ header > div {
   stroke: none;
 }
 
-.desktop {
+.desktop,
+.scan {
   display: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .desktop {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 1.25rem;
     margin-top: 1.5rem;
     padding-top: 1.5rem;
     border-top: 1px solid rgb(255 255 255 / 0.18);
   }
 
-  .desktop img {
+  .scan {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .scan img {
     border-radius: 0.75rem;
   }
 
-  .desktop strong {
+  .scan strong {
     display: block;
   }
 }
@@ -914,6 +921,32 @@ html:has(dialog[open]) {
 .list .avatar:has(.icon) {
   background: var(--card);
   color: var(--text);
+}
+
+.offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 1.25rem;
+  background: var(--card);
+  text-decoration: none;
+}
+
+.offer span {
+  display: grid;
+  color: var(--soft);
+}
+
+.offer strong {
+  color: var(--text);
+}
+
+.offer em {
+  flex: none;
+  color: var(--mark);
+  font-weight: 650;
 }
 
 .allow {

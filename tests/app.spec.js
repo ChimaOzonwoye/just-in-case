@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 
 const MINUTE = 60_000;
@@ -320,6 +321,35 @@ for (const [phone, expected] of [
   });
 }
 
+test('android download: offered during setup, and the file is a real app', async ({ page }) => {
+  await open(page, { people: ['Mom'] });
+  await tap(page, 'Put my phone away');
+  await tap(page, 'iPhone');
+  await expect(page.getByRole('link', { name: /Skip these steps/ })).toHaveCount(0);
+  await tap(page, 'Samsung Galaxy');
+  await page.getByRole('link', { name: /Skip these steps/ }).click();
+  await expect(heading(page, 'Get the Android app')).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download for Android' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('just-in-case.apk');
+  const file = readFileSync(await download.path());
+  expect(file.subarray(0, 2).toString()).toBe('PK');
+  expect(file.includes('AndroidManifest.xml')).toBe(true);
+});
+
+test('android download: the scanned link opens straight to it, even on a first visit', async ({ page }) => {
+  await page.goto('./#android');
+  await expect(heading(page, 'Get the Android app')).toBeVisible();
+  for (const width of [320, 390, 834, 1280]) {
+    await page.setViewportSize({ width, height: 780 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  }
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(heading(page, 'Answer now, or can it wait?')).toBeVisible();
+});
+
 test('says so when nothing can be saved', async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
@@ -531,8 +561,11 @@ test.describe('phone browsers', () => {
 
   test('picks the phone it is running on', async ({ page }) => {
     await open(page, { people: ['Mom'] });
-    await expect(page.getByText('Take it with you')).toBeHidden();
+    await expect(page.getByText('Any phone')).toBeHidden();
     await tap(page, 'Put my phone away');
     await expect(page.getByRole('button', { name: 'iPhone' })).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('./#android');
+    await expect(page.getByText('This one is for Android phones only.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Download for Android' })).toHaveCount(0);
   });
 });
