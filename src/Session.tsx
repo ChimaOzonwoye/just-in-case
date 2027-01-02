@@ -138,7 +138,7 @@ function promise(people: string[], status?: Status): string {
   if (status?.muted) return 'Your phone is on total silence, so no one can get through. Turn that off in your sound settings.';
   if (!people.length) return 'Nothing to check, and no “just in case.”';
   const how = status && !status.notifications ? 'calls' : 'calls or messages you';
-  return `There’s no “just in case” now. If ${inSentence(people, 'or')} ${how}, you’ll hear it.`;
+  return `There’s no “just in case” now. If ${inSentence(people, 'or')} ${how}, you’ll be notified.`;
 }
 
 // Only the Android app can tell, and only once it may see who is reaching out.
@@ -202,7 +202,7 @@ export function Result({ session, state, onDone, onHistory }: ResultProps) {
         </div>
       )}
       <p class="tip">
-        {bridge ? 'Do Not Disturb is off. You’ll hear from everyone again.' : `Turn off ${quiet(state)} to hear from everyone again.`}
+        {bridge ? 'Just in Case is off. Your notifications are back to normal.' : `Turn off ${quiet(state)} to hear from everyone again.`}
       </p>
       <div class="push">
         <button type="button" class="main" onClick={onDone}>

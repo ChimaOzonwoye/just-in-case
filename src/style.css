@@ -108,9 +108,14 @@ header > div {
 }
 
 .logo circle,
-.phone .mark circle {
+.phone .mark > circle {
   fill: var(--mark);
   stroke: none;
+}
+
+.phone .no {
+  stroke: var(--mark);
+  stroke-linejoin: round;
 }
 
 .desktop,

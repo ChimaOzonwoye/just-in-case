@@ -52,7 +52,7 @@ test('first visit: one setup, then a phone that is out of reach', async ({ page 
   await tap(page, 'Samsung Galaxy');
   await tap(page, 'Start session');
   await expect(heading(page, 'Your phone can be put down now.')).toBeFocused();
-  await expect(page.getByText('If Mom calls or messages you, you’ll hear it.')).toBeVisible();
+  await expect(page.getByText('If Mom calls or messages you, you’ll be notified.')).toBeVisible();
   await page.reload();
   await expect(heading(page, 'Your phone can be put down now.')).toBeVisible();
 });
@@ -98,7 +98,7 @@ test('several people can get through', async ({ page }) => {
   await tap(page, 'iPhone');
   await expect(page.locator('.steps')).toContainText('and add Mom, Dad, and your partner.');
   await tap(page, 'Start session');
-  await expect(page.getByText('If Mom, Dad, or your partner calls or messages you, you’ll hear it.')).toBeVisible();
+  await expect(page.getByText('If Mom, Dad, or your partner calls or messages you, you’ll be notified.')).toBeVisible();
   await away(page, 20);
   await choose(page, 'Just checking');
   await tap(page, 'End session');
@@ -125,7 +125,7 @@ test('keeps the person and history saved by the last version', async ({ page }) 
   await expect(page.getByText('Mom needed you.')).toBeVisible();
   await tab(page, 'Start');
   await tap(page, 'Start session');
-  await expect(page.getByText('If Mom calls or messages you, you’ll hear it.')).toBeVisible();
+  await expect(page.getByText('If Mom calls or messages you, you’ll be notified.')).toBeVisible();
 });
 
 test('asks for setup again when the last test covered calls but not messages', async ({ page }) => {
@@ -444,7 +444,7 @@ test('android: allows once, then every session is one tap', async ({ page }) => 
   await tap(page, 'Play the alert sound');
   await tap(page, 'Start session');
   await down(page);
-  await expect(page.getByText('If Ada calls or messages you, you’ll hear it.')).toBeVisible();
+  await expect(page.getByText('If Ada calls or messages you, you’ll be notified.')).toBeVisible();
   await expect(page.getByText('Turn on')).toHaveCount(0);
   await tap(page, 'End session');
   await tap(page, 'Done');
@@ -464,7 +464,7 @@ test('android: asks nothing at the end when no one reached out', async ({ page }
   await expect(heading(page, 'It could wait.')).toBeVisible();
   await expect(page.getByText('Nothing from Mom. 2 other calls stayed quiet.')).toBeVisible();
   await expect(page.getByText('You also unlocked your phone twice without opening Just in Case.')).toBeVisible();
-  await expect(page.getByText('Do Not Disturb is off.')).toBeVisible();
+  await expect(page.getByText('Just in Case is off. Your notifications are back to normal.')).toBeVisible();
   expect((await stored(page)).sessions[0]).toMatchObject({ needed: false, silenced: 2, unlocks: 4 });
 });
 
@@ -491,7 +491,7 @@ test('android: says so when the phone is fully silent, or access is missing', as
   await fake(page, { muted: true });
   await expect(page.getByText('Your phone is on total silence')).toBeVisible();
   await fake(page, { muted: false, notifications: false });
-  await expect(page.getByText('If Mom calls, you’ll hear it.')).toBeVisible();
+  await expect(page.getByText('If Mom calls, you’ll be notified.')).toBeVisible();
   await tap(page, 'End session');
   await expect(heading(page, 'Did Mom need you?')).toBeVisible();
 });
